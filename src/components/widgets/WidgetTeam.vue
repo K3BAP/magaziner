@@ -25,7 +25,7 @@ const rows = computed(() =>
 <template>
   <WidgetShell title="Team" :icon="TrophyIcon" tone="primary" clickable :loading="!status && loading">
     <div v-if="status" class="flex flex-col gap-3">
-      <div class="flex items-center gap-3 overflow-x-auto">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-3 pb-1">
         <div v-for="r in rows" :key="r.user_id" class="flex items-center gap-2 min-w-0 shrink-0">
           <LevelAvatar :name="r.display_name" :src="r.avatar_url" :xp="r.xp" />
           <div class="text-xs leading-tight">

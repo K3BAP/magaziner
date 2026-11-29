@@ -64,7 +64,7 @@ const shortDate = (iso: string) => parseLocalDate(iso).toLocaleDateString('de-DE
       <span class="flex-1">Pause bis {{ shortDate(status.paused_until) }} – keine Energie-Verluste, Streaks ruhen.</span>
     </button>
 
-    <div class="flex items-start gap-4 overflow-x-auto -mx-1 px-1">
+    <div class="flex flex-wrap items-start gap-x-4 gap-y-3 pb-1">
       <button
         v-for="r in rows"
         :key="r.user_id"
