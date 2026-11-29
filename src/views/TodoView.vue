@@ -32,7 +32,7 @@ import {
   ArrowUturnLeftIcon,
 } from '@heroicons/vue/24/outline';
 
-const { chores, areas, recent, loading, loaded, addChore, undo, archiveCompletedOnce, areaById, giveKudos } = useChores();
+const { chores, areas, recent, loading, loaded, addChore, undo, archiveCompletedOnce, areaById, giveKudos, askJoint } = useChores();
 const { toFulfil } = useRewards();
 const { status } = useGame();
 const { user } = useAuth();
@@ -64,7 +64,15 @@ const vacationFromProfile = () => {
 // Kudos in the history: an inline picker per completion.
 const kudosPicker = ref<string | null>(null);
 const myKudos = (r: ChoreCompletion) => r.kudos.find((k) => k.user_id === user.value?.id);
-const canKudos = (r: ChoreCompletion) => !!r.user_id && r.user_id !== user.value?.id && !myKudos(r);
+/** Partners of a joint completion (their rows point at the doer's row). */
+const partnersOf = (r: ChoreCompletion) => recent.value.filter((x) => x.group_id === r.id).map((x) => x.user_id);
+const isParticipant = (r: ChoreCompletion) => r.user_id === user.value?.id || partnersOf(r).includes(user.value?.id ?? null);
+const canKudos = (r: ChoreCompletion) => !!r.user_id && !isParticipant(r) && !myKudos(r);
+const canShare = (r: ChoreCompletion) => members.value.length > 1 && !r.flags.includes('joint') && canUndo(r);
+const whoDid = (r: ChoreCompletion) => {
+  const names = [r.user_id, ...partnersOf(r)].map((id) => nameOf(id));
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}` : names[0];
+};
 const sendKudos = async (r: ChoreCompletion, emoji: KudosEmoji) => {
   kudosPicker.value = null;
   await giveKudos(r, emoji);
@@ -115,9 +123,11 @@ const sections = computed(() => {
   const soon: Chore[] = [];
   const later: Chore[] = [];
   const someday: Chore[] = [];
+  const onDemand: Chore[] = [];
   for (const c of open.value) {
     const f = freshness(c);
-    if (!f) someday.push(c);
+    if (!f && c.kind === 'on_demand') onDemand.push(c);
+    else if (!f) someday.push(c);
     else if (f.state === 'overdue' || f.state === 'due') late.push(c);
     else if (f.state === 'today') today.push(c);
     else if (f.state === 'soon') soon.push(c);
@@ -129,7 +139,8 @@ const sections = computed(() => {
   soon.sort(byUrgency);
   later.sort(byUrgency);
   someday.sort((a, b) => b.created_at.localeCompare(a.created_at));
-  return { late, today, soon, later, someday };
+  onDemand.sort((a, b) => a.title.localeCompare(b.title, 'de'));
+  return { late, today, soon, later, someday, onDemand };
 });
 
 const mainSections = computed(() =>
@@ -138,6 +149,7 @@ const mainSections = computed(() =>
     { key: 'today', title: 'Heute', items: sections.value.today },
     { key: 'soon', title: 'Bald', items: sections.value.soon },
     { key: 'someday', title: 'Einmalig', items: sections.value.someday },
+    { key: 'onDemand', title: 'Bei Bedarf', items: sections.value.onDemand },
   ].filter((s) => s.items.length > 0),
 );
 
@@ -145,7 +157,8 @@ const nothingDue = computed(
   () => !sections.value.late.length && !sections.value.today.length && !sections.value.soon.length && !sections.value.someday.length,
 );
 
-const history = computed(() => recent.value.slice(0, 30));
+// Partner rows of joint completions are shown on the doer's row.
+const history = computed(() => recent.value.filter((r) => !r.group_id).slice(0, 30));
 const canUndo = (r: { user_id: string | null; done_at: string; chore_id: string | null }) => {
   if (r.user_id !== user.value?.id) return false;
   if (Date.now() - new Date(r.done_at).getTime() > 24 * 3600_000) return false;
@@ -315,11 +328,11 @@ const openTemplates = (only: boolean) => {
               <UserAvatar :name="memberById(r.user_id)?.display_name ?? nameOf(r.user_id)" :src="memberById(r.user_id)?.avatar_url" size="sm" />
               <div class="flex-1 min-w-0 text-sm leading-snug">
                 <p class="truncate">
-                  <span class="font-semibold">{{ nameOf(r.user_id) }}</span> ·
+                  <span class="font-semibold">{{ whoDid(r) }}</span> ·
                   <span v-if="areaById(r.area_id)" class="mr-1" aria-hidden="true">{{ areaById(r.area_id)!.emoji }}</span>{{ r.chore_title }}
                 </p>
                 <p class="text-xs text-base-content/50">
-                  {{ relativeTime(r.done_at) }}<span v-if="r.flags.includes('rescue')"> · 🦸 Rettung</span><span v-else-if="r.flags.includes('on_time')"> · ⏱ pünktlich</span>
+                  {{ relativeTime(r.done_at) }}<span v-if="r.flags.includes('rescue')"> · 🦸 Rettung</span><span v-else-if="r.flags.includes('on_time')"> · ⏱ pünktlich</span><span v-if="r.flags.includes('joint')"> · 👥 zusammen</span>
                   <span v-if="r.kudos.length" class="ml-1 tracking-tight" :title="kudosTitle(r)" :aria-label="`Kudos: ${kudosTitle(r)}`">{{ r.kudos.map((k) => k.emoji).join('') }}</span>
                 </p>
               </div>
@@ -336,6 +349,16 @@ const openTemplates = (only: boolean) => {
                 👏
               </button>
               <span class="text-xs font-bold text-primary tabular-nums">+{{ r.xp }}</span>
+              <button
+                v-if="canShare(r)"
+                type="button"
+                class="btn btn-ghost btn-circle btn-sm text-base"
+                aria-label="Zusammen erledigt"
+                title="Zusammen erledigt – Belohnung teilen (+20 %)"
+                @click="askJoint(r.id, r.chore_title)"
+              >
+                👥
+              </button>
               <button
                 v-if="canUndo(r)"
                 type="button"

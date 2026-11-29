@@ -4,7 +4,10 @@ import type { Effort } from '../utils/game';
 
 export interface ChoreTemplate {
   title: string;
+  /** Rhythm in days (on-demand: the usual rhythm). */
   interval: number;
+  /** „Bei Bedarf“ instead of a fixed rhythm. */
+  onDemand?: boolean;
   effort: Effort;
   unpopular?: boolean;
 }
@@ -20,7 +23,7 @@ export const AREA_TEMPLATES: AreaTemplate[] = [
     name: 'Küche',
     emoji: '🍳',
     chores: [
-      { title: 'Spülmaschine ausräumen', interval: 1, effort: 'mini' },
+      { title: 'Spülmaschine ausräumen', interval: 2, effort: 'mini', onDemand: true },
       { title: 'Arbeitsflächen abwischen', interval: 2, effort: 'mini' },
       { title: 'Herd putzen', interval: 7, effort: 'small' },
       { title: 'Kühlschrank aufräumen', interval: 14, effort: 'medium' },
@@ -71,7 +74,7 @@ export const AREA_TEMPLATES: AreaTemplate[] = [
     chores: [
       { title: 'Müll rausbringen', interval: 3, effort: 'mini', unpopular: true },
       { title: 'Altpapier wegbringen', interval: 14, effort: 'small' },
-      { title: 'Wäsche waschen', interval: 3, effort: 'small' },
+      { title: 'Wäsche waschen', interval: 3, effort: 'small', onDemand: true },
       { title: 'Wäsche zusammenlegen', interval: 3, effort: 'small', unpopular: true },
       { title: 'Fenster putzen', interval: 90, effort: 'large', unpopular: true },
       { title: 'Böden wischen', interval: 14, effort: 'medium' },

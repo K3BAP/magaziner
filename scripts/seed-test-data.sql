@@ -98,8 +98,12 @@ begin
     ('00000000-0000-4000-8000-000000000a02', v_hh, 'Bad',   '🛁', 1);
 
   insert into public.chores (id, household_id, title, area_id, kind, interval_days, next_due, due_date, effort, unpopular, assign_mode, rotation, current_assignee, completed_at, last_done_at, last_done_by) values
-    -- heute fällig, abwechselnd
-    ('00000000-0000-4000-8000-000000000b01', v_hh, 'Spülmaschine ausräumen', '00000000-0000-4000-8000-000000000a01', 'recurring', 1,  current_date,      null, 'mini',   false, 'rotate', array[v_user], v_user, null, null, null),
+    -- bei Bedarf, üblicher Rhythmus abgelaufen → „wieder dran“, abwechselnd
+    ('00000000-0000-4000-8000-000000000b01', v_hh, 'Spülmaschine ausräumen', '00000000-0000-4000-8000-000000000a01', 'on_demand', 2,  current_date,      null, 'mini',   false, 'rotate', array[v_user], v_user, null, null, null),
+    -- bei Bedarf, ruht noch (Rhythmus 3, in 2 Tagen wieder dran)
+    ('00000000-0000-4000-8000-000000000b07', v_hh, 'Wäsche waschen',         null,                                   'on_demand', 3,  current_date + 2,  null, 'small',  false, 'open',   '{}',          null,   null, null, null),
+    -- bei Bedarf ohne Rhythmus → Gruppe „Bei Bedarf“ mit „Ist dran“
+    ('00000000-0000-4000-8000-000000000b08', v_hh, 'Altglas wegbringen',     null,                                   'on_demand', null, null,           null, 'small',  false, 'open',   '{}',          null,   null, null, null),
     -- frisch (ratio 2/7), offen
     ('00000000-0000-4000-8000-000000000b02', v_hh, 'Herd putzen',            '00000000-0000-4000-8000-000000000a01', 'recurring', 7,  current_date + 5,  null, 'small',  false, 'open',   '{}',          null,   null, null, null),
     -- bald (ratio 12/14), fair

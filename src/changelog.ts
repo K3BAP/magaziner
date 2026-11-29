@@ -30,6 +30,17 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '2.7.0',
+    date: '2026-11-29',
+    title: 'Bei Bedarf & Zusammen erledigt',
+    items: [
+      'Neue Art „Bei Bedarf“ für Aufgaben ohne festen Termin, etwa Spülmaschine ausräumen. Sie wird nie überfällig und kostet keine Energie. Optional gibst du einen üblichen Rhythmus vor, dann ruht sie nach dem Erledigen so lange.',
+      'Mit „Ist dran“ meldest du, wenn so eine Aufgabe ansteht. Vorher abgehakt gibt es nur halbe XP.',
+      'Zusammen erledigt: Nach dem Abhaken tippst du im Hinweis auf „👥 Zusammen“ (oder im Verlauf). Die XP werden geteilt, und für jede weitere Person gibt es +20 % Team-Bonus.',
+      'Neue Quests „Teamwork“ und „Zur Stelle“ sowie die Abzeichen „Zusammen stark“ und „Schnell zur Stelle“.',
+    ],
+  },
+  {
     version: '2.6.0',
     date: '2026-11-26',
     title: 'Benachrichtigungen für Aufgaben',

@@ -21,6 +21,8 @@ export const QUESTS: Record<string, QuestText> = {
   swap: { emoji: '🔁', title: 'Tauschbörse', text: 'Übernehmt {n}× eine Aufgabe, die nicht eure war.' },
   streak_team: { emoji: '📆', title: 'Gemeinsam dran', text: 'An {n} Tagen erledigt jede Person etwas.' },
   kudos: { emoji: '👏', title: 'Danke sagen', text: 'Verteilt {n} Kudos.' },
+  teamwork: { emoji: '👯', title: 'Teamwork', text: 'Erledigt {n} Aufgaben zusammen.' },
+  on_demand: { emoji: '🔔', title: 'Zur Stelle', text: 'Erledigt {n} Bei-Bedarf-Aufgaben, wenn sie dran sind.' },
 };
 
 export function questText(key: string, target: number, roomName?: string | null): QuestText {
@@ -51,6 +53,8 @@ export const BADGES: [string, BadgeText][] = [
   ['quest_master', { emoji: '🗺️', title: 'Questmeister', how: 'Der Haushalt hat 25 Quests geschafft.' }],
   ['allrounder', { emoji: '🧭', title: 'Allrounder', how: 'In mindestens 3 Räumen je 10 Aufgaben.' }],
   ['generous', { emoji: '🎉', title: 'Großzügig', how: '50 Kudos verteilt.' }],
+  ['together', { emoji: '👯', title: 'Zusammen stark', how: '10 Aufgaben gemeinsam erledigt.' }],
+  ['quick', { emoji: '⚡', title: 'Schnell zur Stelle', how: '10-mal binnen 2 Stunden nach „Ist dran“ erledigt.' }],
 ];
 
 export const BADGE_MAP: Record<string, BadgeText> = Object.fromEntries(BADGES);

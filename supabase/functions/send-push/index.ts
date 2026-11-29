@@ -64,9 +64,14 @@ function compose(ev: ClaimedEvent): Message {
     case 'chore_done': {
       const xp = num(p.xp);
       const rescue = p.rescue === true ? ' – gerettet! 🦸' : '';
+      const partners = Array.isArray(p.partners) ? (p.partners as unknown[]).map(str).filter(Boolean) : [];
+      const people = [who, ...partners];
+      const subject = people.length > 1
+        ? `${people.slice(0, -1).join(', ')} und ${people[people.length - 1]} haben`
+        : `${who} hat`;
       return {
         title: titled('Aufgaben'),
-        body: `${who} hat „${str(p.title) || 'eine Aufgabe'}“ erledigt${xp ? ` (+${xp} XP)` : ''}${rescue}`,
+        body: `${subject} „${str(p.title) || 'eine Aufgabe'}“ ${people.length > 1 ? 'zusammen ' : ''}erledigt${xp ? ` (+${xp} XP${people.length > 1 ? ' je' : ''})` : ''}${rescue}`,
         url: '/todos',
         // One line per person: a burst of completions replaces itself.
         tag: `chore-done-${ev.household_id}-${who}`,

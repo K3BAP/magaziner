@@ -65,7 +65,7 @@ const close = () => {
         </div>
       </section>
 
-      <section v-if="recap.highlights.top || recap.highlights.rescues" class="flex flex-col gap-2 text-sm">
+      <section v-if="recap.highlights.top || recap.highlights.rescues || recap.highlights.joint" class="flex flex-col gap-2 text-sm">
         <p v-if="recap.highlights.top" class="flex items-center gap-2">
           <span aria-hidden="true">⭐</span>
           <span>Größte Tat: <b>{{ recap.highlights.top.title }}</b> von {{ byName(recap.highlights.top.user_id) }} (+{{ recap.highlights.top.xp }} XP)</span>
@@ -73,6 +73,10 @@ const close = () => {
         <p v-if="recap.highlights.rescues" class="flex items-center gap-2">
           <span aria-hidden="true">🦸</span>
           <span>{{ recap.highlights.rescues }} {{ recap.highlights.rescues === 1 ? 'Rettung' : 'Rettungen' }}</span>
+        </p>
+        <p v-if="recap.highlights.joint" class="flex items-center gap-2">
+          <span aria-hidden="true">👯</span>
+          <span>{{ recap.highlights.joint }}× zusammen erledigt</span>
         </p>
       </section>
 

@@ -41,6 +41,14 @@ const iconClass = {
           <component :is="icons[t.kind]" class="h-5 w-5 shrink-0" :class="iconClass[t.kind]" />
           <span class="flex-1 text-sm leading-snug">{{ t.message }}</span>
           <button
+            v-if="t.secondary"
+            type="button"
+            class="btn btn-sm btn-ghost text-primary-content/90 font-semibold px-2"
+            @click.stop="runAction(t, 'secondary')"
+          >
+            {{ t.secondary.label }}
+          </button>
+          <button
             v-if="t.action"
             type="button"
             class="btn btn-sm btn-ghost text-primary-content/90 font-semibold uppercase tracking-wide"

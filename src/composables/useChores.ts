@@ -4,6 +4,7 @@ import { useActiveHousehold, householdSnapshot } from './useActiveHousehold';
 import { useAuth } from './useAuth';
 import { toast } from './useToast';
 import { useGame, type RewardResult } from './useGame';
+import { useActiveMembers } from './useHouseholdMembers';
 import type { KudosEmoji } from '../data/gameCatalog';
 import { addDaysISO, todayLocalISO } from '../utils/date';
 import { freshness, type AssignMode, type ChoreKind, type Effort, type RewardFlag } from '../utils/game';
@@ -32,6 +33,8 @@ export interface Chore {
   last_done_at: string | null;
   last_done_by: string | null;
   completed_at: string | null;
+  /** On-demand: someone said „Ist dran“. */
+  needed_since: string | null;
   created_by: string | null;
   created_at: string;
   archived_at: string | null;
@@ -55,6 +58,8 @@ export interface ChoreCompletion {
   xp: number;
   coins: number;
   flags: RewardFlag[];
+  /** Joint completion: partner rows point at the doer's (primary) row. */
+  group_id: string | null;
   /** Kudos other members gave this completion. */
   kudos: { user_id: string; emoji: string }[];
 }
@@ -71,6 +76,8 @@ const loading = ref(false);
 const loaded = ref(false);
 /** Chores whose completion RPC is in flight (drives the row animation). */
 const completing = ref<Set<string>>(new Set());
+/** „Zusammen“ with 3+ members: the picker sheet (mounted in App.vue) reads this. */
+export const jointRequest = ref<{ completionId: string; title: string } | null>(null);
 
 const RECENT_DAYS = 14;
 
@@ -78,12 +85,14 @@ const normalize = (row: any): Chore => ({ ...row, rotation: row.rotation ?? [], 
 const normalizeCompletion = ({ chore_kudos, ...row }: any): ChoreCompletion => ({
   ...row,
   flags: row.flags ?? [],
+  group_id: row.group_id ?? null,
   kudos: (chore_kudos ?? row.kudos ?? []) as ChoreCompletion['kudos'],
 });
 
 export function useChores() {
   const { activeHouseholdId } = useActiveHousehold();
   const { user } = useAuth();
+  const { members } = useActiveMembers();
   const game = useGame();
 
   const fetchChores = async () => {
@@ -96,10 +105,10 @@ export function useChores() {
         supabase.from('chore_areas').select('*').order('sort').order('created_at'),
         supabase
           .from('chore_completions')
-          .select('id, chore_id, chore_title, area_id, user_id, done_at, xp, coins, flags, chore_kudos(user_id, emoji)')
+          .select('id, chore_id, chore_title, area_id, user_id, done_at, xp, coins, flags, group_id, chore_kudos(user_id, emoji)')
           .gte('done_at', since)
           .order('done_at', { ascending: false })
-          .limit(60),
+          .limit(80),
       ]);
       if (!isCurrent()) return;
       if (c.error) throw c.error;
@@ -221,11 +230,21 @@ export function useChores() {
     );
   };
 
-  const complete = async (chore: Chore): Promise<RewardResult | null> => {
+  /** Other members, for „Zusammen“. */
+  const otherMembers = () => members.value.filter((m) => m.user_id !== user.value?.id);
+
+  /** „Zusammen“ button: with one other member share right away, otherwise open the picker. */
+  const askJoint = (completionId: string, title: string) => {
+    const others = otherMembers();
+    if (others.length === 1) return share(completionId, [others[0].user_id], title);
+    jointRequest.value = { completionId, title };
+  };
+
+  const complete = async (chore: Chore, partners: string[] = []): Promise<RewardResult | null> => {
     if (completing.value.has(chore.id)) return null;
     completing.value = new Set(completing.value).add(chore.id);
     try {
-      const { data, error } = await supabase.rpc('complete_chore', { p_chore_id: chore.id });
+      const { data, error } = await supabase.rpc('complete_chore', { p_chore_id: chore.id, p_partner_ids: partners });
       if (error) throw error;
       const res = data as RewardResult;
       if (res.status === 'already_done') {
@@ -236,7 +255,12 @@ export function useChores() {
       }
       await refreshChore(chore.id);
       game.announce(res, chore.title);
-      toast.undo(`„${chore.title}“ erledigt · +${res.xp} XP`, () => undo(res.completion_id!));
+      const id = res.completion_id!;
+      toast.undo(
+        `„${chore.title}“ erledigt · +${res.xp} XP`,
+        () => undo(id),
+        otherMembers().length && !partners.length ? { label: '👥 Zusammen', run: () => askJoint(id, chore.title) } : undefined,
+      );
       game.refresh();
       return res;
     } catch (e) {
@@ -247,6 +271,57 @@ export function useChores() {
       next.delete(chore.id);
       completing.value = next;
     }
+  };
+
+  /** Re-book my latest completion together with `partners` (empty = alone again). */
+  const share = async (completionId: string, partners: string[], title: string) => {
+    const done = recent.value.find((r) => r.id === completionId);
+    const { data, error } = await supabase.rpc('share_completion', { p_completion_id: completionId, p_partner_ids: partners });
+    if (error) {
+      const msg = error.message?.includes('superseded')
+        ? 'Inzwischen wurde die Aufgabe erneut erledigt.'
+        : error.message?.includes('too old')
+          ? 'Nur innerhalb von 24 Stunden möglich.'
+          : 'Teilen hat nicht geklappt.';
+      toast.error(msg, error);
+      return null;
+    }
+    const res = data as RewardResult;
+    recent.value = recent.value.filter((r) => r.id !== completionId && r.group_id !== completionId);
+    await fetchRecent();
+    if (done?.chore_id) await refreshChore(done.chore_id);
+    game.announce(res, title);
+    const names = partners.map((id) => game.displayName(id)).join(', ');
+    toast.undo(partners.length ? `Zusammen mit ${names} · je +${res.xp} XP` : `Allein erledigt · +${res.xp} XP`, () => undo(res.completion_id!));
+    game.refresh();
+    return res;
+  };
+
+  /** „Ist dran“ for on-demand chores (null takes it back). */
+  const setNeeded = async (chore: Chore, on: boolean) => {
+    const stamp = on ? new Date().toISOString() : null;
+    const prev = chore.needed_since;
+    chore.needed_since = stamp;
+    const { error } = await supabase.from('chores').update({ needed_since: stamp }).eq('id', chore.id);
+    if (error) {
+      chore.needed_since = prev;
+      toast.error('Konnte nicht gespeichert werden.', error);
+      return;
+    }
+    if (on) toast.undo(`„${chore.title}“ ist dran`, () => setNeeded(chore, false));
+  };
+
+  const fetchRecent = async () => {
+    const isCurrent = householdSnapshot();
+    const since = new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString();
+    const { data, error } = await supabase
+      .from('chore_completions')
+      .select('id, chore_id, chore_title, area_id, user_id, done_at, xp, coins, flags, group_id, chore_kudos(user_id, emoji)')
+      .gte('done_at', since)
+      .order('done_at', { ascending: false })
+      .limit(80);
+    if (!isCurrent() || error) return;
+    recent.value = (data ?? []).map(normalizeCompletion);
   };
 
   const refreshChore = async (id: string) => {
@@ -265,7 +340,7 @@ export function useChores() {
           : 'Rückgängig fehlgeschlagen.';
       return toast.error(msg, error);
     }
-    recent.value = recent.value.filter((r) => r.id !== completionId);
+    recent.value = recent.value.filter((r) => r.id !== completionId && r.group_id !== completionId);
     const choreId = done?.chore_id;
     if (choreId) await refreshChore(choreId);
     else await fetchChores();
@@ -325,7 +400,7 @@ export function useChores() {
       if (!recent.value.some((r) => r.id === old?.id)) return;
       recent.value = recent.value.filter((r) => r.id !== old?.id);
     } else if (!recent.value.some((r) => r.id === row.id)) {
-      recent.value = [normalizeCompletion(row), ...recent.value].slice(0, 60);
+      recent.value = [normalizeCompletion(row), ...recent.value].slice(0, 80);
     }
     game.refreshSoon();
   };
@@ -400,6 +475,9 @@ export function useChores() {
     archiveChore,
     archiveCompletedOnce,
     complete,
+    share,
+    askJoint,
+    setNeeded,
     undo,
     addArea,
     ensureAreas,

@@ -17,6 +17,8 @@ export interface Toast {
   kind: ToastKind;
   message: string;
   action?: ToastAction;
+  /** Optional second button, left of `action` (e.g. „Zusammen“ next to „Rückgängig“). */
+  secondary?: ToastAction;
   duration: number;
 }
 
@@ -31,19 +33,22 @@ function dismiss(id: number) {
   timers.delete(id);
 }
 
-function show(message: string, opts: { kind?: ToastKind; action?: ToastAction; duration?: number } = {}) {
+function show(
+  message: string,
+  opts: { kind?: ToastKind; action?: ToastAction; secondary?: ToastAction; duration?: number } = {},
+) {
   const id = nextId++;
-  const duration = opts.duration ?? (opts.action ? 6000 : opts.kind === 'error' ? 5000 : 3000);
-  toasts.value.push({ id, kind: opts.kind ?? 'info', message, action: opts.action, duration });
+  const duration = opts.duration ?? (opts.secondary ? 8000 : opts.action ? 6000 : opts.kind === 'error' ? 5000 : 3000);
+  toasts.value.push({ id, kind: opts.kind ?? 'info', message, action: opts.action, secondary: opts.secondary, duration });
   // Keep the stack short on a phone screen.
   while (toasts.value.length > 3) dismiss(toasts.value[0].id);
   timers.set(id, setTimeout(() => dismiss(id), duration));
   return id;
 }
 
-async function runAction(t: Toast) {
+async function runAction(t: Toast, which: 'action' | 'secondary' = 'action') {
   dismiss(t.id);
-  await t.action?.run();
+  await t[which]?.run();
 }
 
 export const toast = {
@@ -56,8 +61,8 @@ export const toast = {
     return show(msg, { kind: 'error' });
   },
   /** Shorthand for the undo pattern: „X gelöscht · Rückgängig“. */
-  undo: (msg: string, run: () => unknown) =>
-    show(msg, { kind: 'info', action: { label: 'Rückgängig', run } }),
+  undo: (msg: string, run: () => unknown, secondary?: ToastAction) =>
+    show(msg, { kind: 'info', action: { label: 'Rückgängig', run }, secondary }),
   dismiss,
 };
 

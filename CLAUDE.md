@@ -27,7 +27,8 @@ The pieces:
 
 - `scripts/seed-test-data.sql` — idempotent fixture (test household, two shopping lists with
   checked and unchecked entries, aisles, chores in every freshness state and assignment mode with
-  three days of completions (95 XP, streak 3 — the next completion is a level-up), a shop with four
+  three days of completions (95 XP, streak 3 — the next completion is a level-up), on-demand chores
+  (rhythm ran out, resting, without rhythm), a shop with four
   rewards, an open voucher and a cancelled one (54 coins), two locations with products
   in every expiry state, finance people/categories/transactions, a recipe whose description
   deliberately contains `<img onerror>` to check sanitising). Run it via the Supabase MCP `execute_sql`; it runs
@@ -73,10 +74,19 @@ unknown ids. `activity_log` is written exclusively by DB triggers (`private.trg_
 ### Aufgaben (chores) and the game
 
 Plan and rules: `docs/plan-todo-gamification.md`. Recurring chores have `interval_days` + `next_due`
-(freshness = how far into the interval we are), one-off chores an optional `due_date`. Completing
+(freshness = how far into the interval we are), one-off chores an optional `due_date`. `on_demand`
+(„Bei Bedarf“) chores have an optional usual rhythm (`interval_days` + `next_due` both set or both
+null) and `needed_since` („Ist dran“, a plain client update); they are never red, cost no energy and
+give no on-time/rescue bonus — done before they are due (not flagged and rhythm running, or without
+rhythm within 12 h of the last time) they count as `early`. Completing
 always goes through `complete_chore(p_chore_id)` (SECURITY DEFINER): it computes XP/coins, writes
 `chore_completions` + `game_ledger`, advances `next_due`, rotates `current_assignee`
 (`fixed`/`rotate`/`fair`/`open`), recomputes the streak in `game_member_state` and logs activity.
+`complete_chore(p_chore_id, p_partner_ids)` books a joint completion: XP × (1 + 0.2 per extra person),
+split evenly; the doer's row is the primary (`group_id` null, flag `joint`), each partner gets an own
+row with `group_id` = primary. Household-wide counts (quests, recap highlights) use primary rows only;
+per-person stats count every row. `share_completion` re-books the doer's latest completion with
+partners (undo + complete in one transaction); undo on the primary removes the partner rows too.
 `undo_chore_completion` reverts the doer's own completion within 24 h. `game_ledger`,
 `chore_completions` and `game_member_state` have select-only RLS — never write them from the client.
 XP and coin balances are `SUM()`s over the ledger; `game_status()` returns them per member.
@@ -120,7 +130,8 @@ function logs.
 - Chores (M4): events have a `kind` (`finance` default, `chore_done`, `reward_redeemed`, `energy_low`,
   `digest`), a `payload` and optional `recipient_ids`, queued through `private.enqueue_push` (skips the
   HTTP call when no matching subscription exists, never raises). Sources: triggers on
-  `chore_completions` / `reward_redemptions`, `private.decay_energy` (first drop below 30) and the
+  `chore_completions` (a deferred constraint trigger, so a joint completion is announced once with all
+  names and never to its participants) / `reward_redemptions`, `private.decay_energy` (first drop below 30) and the
   pg_cron job `magaziner-game-digest` (06:30 UTC → `private.digest_household` per household).
   `push_subscriptions.topics` (`finance`, `digest`, `chore_done`, `reward`, `energy`; switched per device
   via `set_push_topics`) filters recipients in `claim_push_event`. Test claim filtering in
@@ -195,7 +206,7 @@ fallback route for the header's back arrow. Routes are lazy-loaded except the da
 - `src/components/layout/` — `TheAppBar` (title, back arrow, `#header-actions` teleport target, avatar), `TheTabBar` (bottom navigation, publishes `--tabbar-h`), `MoreSheet`.
 - `src/components/ui/` — shared primitives: `BottomSheet` (**the** modal — never use daisyUI `modal`/`<dialog>` or `alert`/`confirm`), `ToastHost`, `ConfirmHost`, `AppFab`, `SwipeRow`, `Stepper`, `EmptyState`, `SectionHeader`, `Skeleton`, `UserAvatar`, `BrandMark`, `OfflineBanner`.
 - `src/components/chores/` — Aufgaben: `ChoreRow` (freshness bar + XP chip), `ChoreSheet` (editor), `TeamCard`, `LevelAvatar`, `RoomGrid`, `QuestBoard` (goal, quests, streak, badges), `VacationSheet`, `WeeklyRecapSheet`, `OnboardingSheet` (intro + starter templates from `src/data/choreTemplates.ts`), `RewardBurst` + `LevelUpSheet` (mounted once in `App.vue`), `RewardShop` + `RewardSheet`, `ProfileSheet`
-  (tap an avatar in the team card). The view switches list/rooms/quests/shop via `?view=`; kudos live in the list's Verlauf.
+  (tap an avatar in the team card), `JointSheet` („Zusammen“ picker for 3+ members, mounted in `App.vue`). The view switches list/rooms/quests/shop via `?view=`; kudos live in the list's Verlauf.
 - `src/components/inventory/`, `shopping/` — feature sheets (item form/detail, location, categories, shopping item edit, stock-from-shopping).
 - `src/components/ChangelogModal.vue` — the "What's new" sheet driven by `useChangelog`; entries with `highlights` get a page-by-page tour first.
 

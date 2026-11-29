@@ -32,6 +32,8 @@ const title = ref('');
 const kind = ref<ChoreKind>('recurring');
 const interval = ref(7);
 const customInterval = ref(false);
+/** On-demand: usual rhythm on/off. */
+const rhythm = ref(true);
 const lastDoneAgo = ref<number | null>(0);
 const nextDue = ref('');
 const dueDate = ref('');
@@ -60,7 +62,8 @@ watch(
     const c = props.chore;
     title.value = c?.title ?? props.initialTitle ?? '';
     kind.value = c?.kind ?? 'recurring';
-    interval.value = c?.interval_days ?? 7;
+    interval.value = c?.interval_days ?? (c?.kind === 'on_demand' ? 2 : 7);
+    rhythm.value = c?.kind === 'on_demand' ? !!c.interval_days : true;
     customInterval.value = !INTERVAL_PRESETS.some((p) => p.days === interval.value);
     lastDoneAgo.value = 0;
     nextDue.value = c?.next_due ?? '';
@@ -95,6 +98,7 @@ const quickDates = [
 const pickInterval = (d: number) => {
   interval.value = d;
   customInterval.value = false;
+  rhythm.value = true;
 };
 
 const toggleRotation = (id: string) => {
@@ -125,12 +129,19 @@ const createArea = async () => {
   }
 };
 
-const valid = computed(() => !!title.value.trim() && (kind.value === 'once' || (interval.value >= 1 && interval.value <= 365)));
+const valid = computed(
+  () =>
+    !!title.value.trim() &&
+    (kind.value === 'once' || (kind.value === 'on_demand' && !rhythm.value) || (interval.value >= 1 && interval.value <= 365)),
+);
 
 const save = async () => {
   if (!valid.value || saving.value) return;
   saving.value = true;
   const recurring = kind.value === 'recurring';
+  const onDemand = kind.value === 'on_demand';
+  const withRhythm = recurring || (onDemand && rhythm.value);
+  const keepDue = isEdit.value && props.chore?.kind === kind.value && !!props.chore?.next_due && !!nextDue.value;
   const assignMode: AssignMode = multi.value ? mode.value : 'open';
   const rot = assignMode === 'rotate' || assignMode === 'fair' ? rotation.value : [];
   const input: ChoreInput = {
@@ -138,13 +149,9 @@ const save = async () => {
     notes: notes.value.trim() || null,
     area_id: areaId.value,
     kind: kind.value,
-    interval_days: recurring ? interval.value : null,
-    next_due: recurring
-      ? isEdit.value && props.chore?.kind === 'recurring' && nextDue.value
-        ? nextDue.value
-        : initialNextDue(interval.value, lastDoneAgo.value)
-      : null,
-    due_date: recurring ? null : dueDate.value || null,
+    interval_days: withRhythm ? interval.value : null,
+    next_due: withRhythm ? (keepDue ? nextDue.value : initialNextDue(interval.value, lastDoneAgo.value)) : null,
+    due_date: kind.value === 'once' ? dueDate.value || null : null,
     effort: effort.value,
     unpopular: unpopular.value,
     assign_mode: assignMode,
@@ -154,7 +161,7 @@ const save = async () => {
   try {
     if (props.chore) {
       const patch: Record<string, unknown> = { ...input };
-      if (recurring) patch.completed_at = null;
+      if (kind.value !== 'once') patch.completed_at = null;
       await updateChore(props.chore.id, patch as Partial<ChoreInput>);
     } else {
       await addChore(input);
@@ -184,21 +191,35 @@ const remove = () => {
         :autofocus="!isEdit"
       />
 
-      <div role="tablist" class="tabs tabs-box w-full grid grid-cols-2">
-        <button type="button" role="tab" class="tab" :class="{ 'tab-active': kind === 'recurring' }" @click="kind = 'recurring'">Wiederkehrend</button>
-        <button type="button" role="tab" class="tab" :class="{ 'tab-active': kind === 'once' }" @click="kind = 'once'">Einmalig</button>
+      <div role="tablist" class="tabs tabs-box w-full grid grid-cols-3">
+        <button type="button" role="tab" class="tab px-1" :class="{ 'tab-active': kind === 'recurring' }" @click="kind = 'recurring'">Wiederkehrend</button>
+        <button type="button" role="tab" class="tab px-1" :class="{ 'tab-active': kind === 'on_demand' }" @click="kind = 'on_demand'">Bei Bedarf</button>
+        <button type="button" role="tab" class="tab px-1" :class="{ 'tab-active': kind === 'once' }" @click="kind = 'once'">Einmalig</button>
       </div>
+      <p v-if="kind === 'on_demand'" class="text-xs text-base-content/60 -mt-3">
+        Für Aufgaben ohne festen Termin, z. B. Spülmaschine ausräumen. Sie wird nie überfällig und kostet keine
+        Energie. Mit „Ist dran“ meldet ihr, wenn sie ansteht.
+      </p>
 
-      <template v-if="kind === 'recurring'">
+      <template v-if="kind !== 'once'">
         <div class="flex flex-col gap-2">
-          <span class="text-sm font-semibold">Wie oft?</span>
+          <span class="text-sm font-semibold">{{ kind === 'on_demand' ? 'Üblicher Rhythmus' : 'Wie oft?' }}</span>
           <div class="flex flex-wrap gap-1.5">
+            <button
+              v-if="kind === 'on_demand'"
+              type="button"
+              class="btn btn-sm rounded-full border-0"
+              :class="!rhythm ? 'btn-primary' : 'bg-base-200'"
+              @click="rhythm = false"
+            >
+              Ohne
+            </button>
             <button
               v-for="p in INTERVAL_PRESETS"
               :key="p.days"
               type="button"
               class="btn btn-sm rounded-full border-0"
-              :class="!customInterval && interval === p.days ? 'btn-primary' : 'bg-base-200'"
+              :class="(kind === 'recurring' || rhythm) && !customInterval && interval === p.days ? 'btn-primary' : 'bg-base-200'"
               @click="pickInterval(p.days)"
             >
               {{ p.label }}
@@ -206,20 +227,24 @@ const remove = () => {
             <button
               type="button"
               class="btn btn-sm rounded-full border-0"
-              :class="customInterval ? 'btn-primary' : 'bg-base-200'"
-              @click="customInterval = true"
+              :class="(kind === 'recurring' || rhythm) && customInterval ? 'btn-primary' : 'bg-base-200'"
+              @click="customInterval = true; rhythm = true"
             >
               Eigene
             </button>
           </div>
-          <label v-if="customInterval" class="flex items-center gap-2 text-sm">
+          <p v-if="kind === 'on_demand' && rhythm" class="text-xs text-base-content/55">
+            Nach dem Erledigen ruht sie so lange und ist danach wieder dran – aber nie überfällig.
+          </p>
+          <label v-if="customInterval && (kind === 'recurring' || rhythm)" class="flex items-center gap-2 text-sm">
             Alle
             <input v-model.number="interval" type="number" min="1" max="365" inputmode="numeric" class="input input-sm w-20" />
             Tage
           </label>
         </div>
 
-        <div v-if="!isEdit || chore?.kind !== 'recurring'" class="flex flex-col gap-2">
+        <div v-if="kind === 'on_demand' && !rhythm" />
+        <div v-else-if="!isEdit || chore?.kind !== kind || !chore?.next_due" class="flex flex-col gap-2">
           <span class="text-sm font-semibold">Zuletzt gemacht</span>
           <div class="flex flex-wrap gap-1.5">
             <button
@@ -235,7 +260,7 @@ const remove = () => {
           </div>
         </div>
         <label v-else class="flex flex-col gap-2">
-          <span class="text-sm font-semibold">Nächste Fälligkeit</span>
+          <span class="text-sm font-semibold">{{ kind === 'on_demand' ? 'Wieder dran ab' : 'Nächste Fälligkeit' }}</span>
           <input v-model="nextDue" type="date" class="input w-full" />
         </label>
       </template>

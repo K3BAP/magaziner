@@ -29,6 +29,7 @@ import ConfirmHost from './components/ui/ConfirmHost.vue';
 import OfflineBanner from './components/ui/OfflineBanner.vue';
 import RewardBurst from './components/chores/RewardBurst.vue';
 import LevelUpSheet from './components/chores/LevelUpSheet.vue';
+import JointSheet from './components/chores/JointSheet.vue';
 
 // Track the on-screen keyboard once for the whole app (publishes --keyboard-inset).
 useKeyboardInset();
@@ -168,6 +169,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
   <ConfirmHost />
   <RewardBurst />
   <LevelUpSheet />
+  <JointSheet />
 </template>
 
 <style scoped>

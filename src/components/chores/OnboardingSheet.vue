@@ -6,7 +6,7 @@ import { useChores, initialNextDue, type ChoreInput } from '../../composables/us
 import { useActiveMembers } from '../../composables/useHouseholdMembers';
 import { toast } from '../../composables/useToast';
 import { AREA_TEMPLATES } from '../../data/choreTemplates';
-import { EFFORT_XP, intervalLabel } from '../../utils/game';
+import { EFFORT_XP, intervalLabel, rhythmLabel } from '../../utils/game';
 import { CheckIcon } from '@heroicons/vue/24/outline';
 
 const props = defineProps<{ open: boolean; /** Skip the intro pages (opened via „Aus Vorlagen“). */ templatesOnly?: boolean }>();
@@ -96,7 +96,7 @@ const create = async () => {
           title: c.title,
           notes: null,
           area_id: areaIds.get(a.name.toLowerCase()) ?? null,
-          kind: 'recurring',
+          kind: c.onDemand ? 'on_demand' : 'recurring',
           interval_days: c.interval,
           next_due: initialNextDue(c.interval, ago),
           due_date: null,
@@ -168,7 +168,7 @@ const create = async () => {
             </span>
             <span class="flex-1 min-w-0">
               <span class="block text-sm font-medium truncate">{{ c.title }}<span v-if="c.unpopular" title="unbeliebt"> 😖</span></span>
-              <span class="block text-xs text-base-content/55">{{ intervalLabel(c.interval) }}</span>
+              <span class="block text-xs text-base-content/55">{{ c.onDemand ? rhythmLabel(c.interval) : intervalLabel(c.interval) }}</span>
             </span>
             <span class="text-xs font-bold text-primary tabular-nums">{{ EFFORT_XP[c.effort] }} XP</span>
           </button>

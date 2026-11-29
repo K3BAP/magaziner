@@ -1,6 +1,6 @@
 # Aufgaben 3.0 – Gamification-Plan
 
-Stand: 2026-11-26 · Basis: `master` @ 9676f6f (Release 2.2.0) · Status: **freigegeben · M1–M5 umgesetzt (2.3.0–2.6.0) · offen: Balance nach 2–3 Wochen echter Nutzung**
+Stand: 2026-11-26 · Basis: `master` @ 9676f6f (Release 2.2.0) · Status: **freigegeben · M1–M5 umgesetzt (2.3.0–2.6.0) · Nachtrag „Bei Bedarf & Zusammen“ (2.7.0) · offen: Balance nach 2–3 Wochen echter Nutzung**
 
 Ziel: Aus der einfachen To-do-Liste wird ein Haushalts-Spiel, das zum Mitmachen motiviert:
 XP und Level pro Person, ein gemeinsames Wochenziel, Quests, Abzeichen, eine Team-Energie,
@@ -465,6 +465,26 @@ der alte Client-Code ist entfernt. Route und Widget-Typ heißen weiter `todos`, 
 und Links darauf zeigen. Offen bleibt nur die Balance (siehe 7.).
 
 ---
+
+## 6b. Nachtrag 2.7.0 – „Bei Bedarf“ und „Zusammen erledigt“ (2026-11-29)
+
+- **Bei Bedarf** (`kind = 'on_demand'`): für Aufgaben ohne festen Termin (Spülmaschine ausräumen). Nie rot, kein
+  Energie-Abzug, kein Pünktlich- oder Rettungs-Bonus. Optional ein *üblicher Rhythmus*: Nach dem Erledigen ruht die
+  Aufgabe so lange und ist danach „wieder dran“ (orange, bleibt einfach stehen). „Ist dran“ (`needed_since`) holt sie
+  jederzeit vor; wer meldet, bekommt nichts. Vorher abgehakt (nicht gemeldet und Rhythmus läuft, ohne Rhythmus
+  innerhalb von 12 h) = „zu früh“, halbe XP. Ins Wochenziel geht sie mit Rhythmus wie eine wiederkehrende Aufgabe,
+  ohne mit der Häufigkeit der letzten 4 Wochen. Die Morgen-Übersicht nennt sie, wenn sie dran ist.
+- **Zusammen erledigt**: pro Abhaken, nicht pro Aufgabe. Nach dem Abhaken „👥 Zusammen“ im Toast (zu zweit ein Tipp,
+  ab drei Personen ein Auswahl-Sheet), sonst 24 h lang im Verlauf. Belohnung: XP × (1 + 0,2 je weitere Person),
+  gleichmäßig geteilt (zu zweit je 60 %); Münzen aus dem eigenen Anteil, Energie nur einmal. Datenmodell: eine Zeile
+  pro Person, Partner-Zeilen zeigen per `group_id` auf die Zeile der abhakenden Person. Haushaltsweite Zählungen
+  (Quests, Rückblick) zählen eine gemeinsame Erledigung einmal, persönliche (Serie, Abzeichen, Fairness) für alle.
+  Kudos darauf gehen an alle Beteiligten.
+- **Neu**: Quests `teamwork` (3× zusammen, ab 2 Personen) und `on_demand` („Zur Stelle“: 5 Bei-Bedarf-Aufgaben, wenn
+  sie dran sind; nur wenn es solche gibt), Abzeichen `together` (10× zusammen) und `quick` (10× binnen 2 h nach
+  „Ist dran“).
+- Getestet per SQL mit einem temporären zweiten Mitglied in einer zurückgerollten Transaktion; im Browser nur mit
+  einer Person (der „Zusammen“-Knopf erscheint erst ab zwei Mitgliedern).
 
 ## 7. Offene Punkte / Risiken
 - **Balance**: XP-, Münz- und Energie-Werte sind geschätzt. Ich plane nach ca. 2 Wochen einen Blick auf

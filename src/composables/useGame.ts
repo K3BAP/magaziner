@@ -46,7 +46,7 @@ export interface WeekRecap {
   rated: boolean;
   members: { user_id: string; xp: number; count: number }[];
   quests: { key: string; params: { area_id?: string }; target: number; reward: number; done: boolean }[];
-  highlights: { top?: { title: string; xp: number; user_id: string } | null; rescues?: number; count?: number; energy?: number };
+  highlights: { top?: { title: string; xp: number; user_id: string } | null; rescues?: number; joint?: number; count?: number; energy?: number };
 }
 
 export interface GameStatus {
@@ -91,6 +91,9 @@ export interface RewardResult {
   coin_factor?: number;
   new_badges?: string[];
   quests_done?: { key: string; params: { area_id?: string }; reward: number }[];
+  /** Joint completion: the partners and the XP before splitting. */
+  partners?: string[];
+  xp_full?: number;
 }
 
 export interface RewardEvent extends RewardResult {

@@ -8,7 +8,7 @@ import { BADGE_MAP, QUESTS } from '../../data/gameCatalog';
 const { lastReward } = useGame();
 const shown = ref<RewardEvent[]>([]);
 
-const SHOW_FLAGS: RewardFlag[] = ['rescue', 'on_time', 'unpopular', 'early'];
+const SHOW_FLAGS: RewardFlag[] = ['joint', 'rescue', 'on_time', 'unpopular', 'early'];
 const CONFETTI = ['bg-primary', 'bg-secondary', 'bg-accent', 'bg-warning', 'bg-success', 'bg-info'];
 
 const pieces = Array.from({ length: 14 }, (_, i) => ({

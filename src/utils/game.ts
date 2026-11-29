@@ -9,7 +9,8 @@ import { daysUntil } from './date';
 
 export type Effort = 'mini' | 'small' | 'medium' | 'large';
 export type AssignMode = 'fixed' | 'rotate' | 'fair' | 'open';
-export type ChoreKind = 'recurring' | 'once';
+/** `on_demand` = „Bei Bedarf“: optional usual rhythm, „Ist dran“, never late or red. */
+export type ChoreKind = 'recurring' | 'once' | 'on_demand';
 
 export const EFFORT_XP: Record<Effort, number> = { mini: 5, small: 10, medium: 20, large: 40 };
 export const EFFORT_LABEL: Record<Effort, string> = { mini: 'Mini', small: 'Klein', medium: 'Mittel', large: 'Groß' };
@@ -38,6 +39,13 @@ export const INTERVAL_PRESETS: { days: number; label: string }[] = [
   { days: 90, label: 'Vierteljährlich' },
 ];
 
+/** „etwa alle 2 Tage“ for on-demand chores. */
+export function rhythmLabel(days: number | null): string {
+  if (!days) return 'Bei Bedarf';
+  const l = intervalLabel(days);
+  return `etwa ${l.charAt(0).toLowerCase()}${l.slice(1)}`;
+}
+
 export function intervalLabel(days: number): string {
   const preset = INTERVAL_PRESETS.find((p) => p.days === days);
   if (preset) return preset.label;
@@ -65,6 +73,15 @@ export interface ChoreLike {
   effort: Effort;
   unpopular: boolean;
   current_assignee: string | null;
+  needed_since?: string | null;
+  last_done_at?: string | null;
+}
+
+/** On-demand chore that is "dran": flagged, or its usual rhythm ran out. */
+export function onDemandDue(c: ChoreLike): boolean {
+  if (c.kind !== 'on_demand') return false;
+  if (c.needed_since) return true;
+  return !!c.next_due && daysUntil(c.next_due) <= 0;
 }
 
 export function freshness(c: ChoreLike): FreshnessInfo | null {
@@ -76,6 +93,16 @@ export function freshness(c: ChoreLike): FreshnessInfo | null {
     else if (daysLeft === 0) state = 'today';
     else state = ratio >= 0.7 ? 'soon' : 'fresh';
     return { state, ratio, daysLeft };
+  }
+  if (c.kind === 'on_demand') {
+    // Never late: once due it simply stays "today" (orange), never red.
+    if (onDemandDue(c)) return { state: 'today', ratio: 1, daysLeft: 0 };
+    if (c.next_due && c.interval_days) {
+      const daysLeft = daysUntil(c.next_due);
+      const ratio = (c.interval_days - daysLeft) / c.interval_days;
+      return { state: ratio >= 0.7 ? 'soon' : 'fresh', ratio, daysLeft };
+    }
+    return null;
   }
   if (c.kind === 'once' && c.due_date) {
     const daysLeft = daysUntil(c.due_date);
@@ -104,7 +131,7 @@ export const FRESHNESS_TONE: Record<Freshness, string> = {
   overdue: 'bg-error',
 };
 
-export type RewardFlag = 'unpopular' | 'on_time' | 'early' | 'rescue' | 'swap';
+export type RewardFlag = 'unpopular' | 'on_time' | 'early' | 'rescue' | 'swap' | 'joint';
 
 export interface XpPreview {
   xp: number;
@@ -112,8 +139,8 @@ export interface XpPreview {
   flags: RewardFlag[];
 }
 
-/** Same formula as `public.complete_chore`. */
-export function xpPreview(c: ChoreLike, doer: string | null | undefined): XpPreview {
+/** Same formula as `public.complete_chore` (`people` > 1 = done together). */
+export function xpPreview(c: ChoreLike, doer: string | null | undefined, people = 1): XpPreview {
   let mult = 1;
   const flags: RewardFlag[] = [];
   if (c.unpopular) {
@@ -132,6 +159,14 @@ export function xpPreview(c: ChoreLike, doer: string | null | undefined): XpPrev
       mult *= 1.25;
       flags.push('on_time');
     }
+  } else if (c.kind === 'on_demand') {
+    // Not due: rhythm still running, or (without rhythm) done in the last 12 hours.
+    const recent = !!c.last_done_at && Date.now() - new Date(c.last_done_at).getTime() < 12 * 3600_000;
+    const due = onDemandDue(c) || (!c.next_due && !recent);
+    if (!due) {
+      mult *= 0.5;
+      flags.push('early');
+    }
   } else if (c.kind === 'once' && c.due_date) {
     const daysLeft = daysUntil(c.due_date);
     red = daysLeft <= -2;
@@ -146,7 +181,12 @@ export function xpPreview(c: ChoreLike, doer: string | null | undefined): XpPrev
   }
   if (c.current_assignee && c.current_assignee !== doer) flags.push('swap');
   // Postgres round() rounds half away from zero; Math.round matches for positives.
-  const xp = Math.round(EFFORT_XP[c.effort] * mult);
+  let xp = Math.round(EFFORT_XP[c.effort] * mult);
+  if (people > 1) {
+    // Together: +20 % per extra person, split evenly.
+    xp = Math.round((xp * (1 + 0.2 * (people - 1))) / people);
+    flags.push('joint');
+  }
   return { xp, coins: Math.max(1, Math.round(xp / 5)), flags };
 }
 
@@ -156,6 +196,7 @@ export const FLAG_LABEL: Record<RewardFlag, string> = {
   early: 'Zu früh −50 %',
   rescue: 'Rettung +50 %',
   swap: 'Übernommen',
+  joint: 'Zusammen +20 %',
 };
 
 /** Total XP needed to reach `level` (level 1 = 0 XP). */

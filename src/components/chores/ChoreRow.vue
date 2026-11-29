@@ -5,14 +5,14 @@ import { useActiveMembers } from '../../composables/useHouseholdMembers';
 import { useAuth } from '../../composables/useAuth';
 import SwipeRow from '../ui/SwipeRow.vue';
 import UserAvatar from '../ui/UserAvatar.vue';
-import { CheckIcon, ArrowPathIcon, ScaleIcon, CalendarIcon } from '@heroicons/vue/24/outline';
+import { CheckIcon, ArrowPathIcon, ScaleIcon, CalendarIcon, BellAlertIcon } from '@heroicons/vue/24/outline';
 import { relativeDayLabel } from '../../utils/date';
-import { freshness, FRESHNESS_TONE, intervalLabel, xpPreview } from '../../utils/game';
+import { freshness, FRESHNESS_TONE, intervalLabel, rhythmLabel, onDemandDue, xpPreview } from '../../utils/game';
 
 const props = defineProps<{ chore: Chore; showArea?: boolean }>();
 const emit = defineEmits<{ (e: 'edit', chore: Chore): void }>();
 
-const { complete, archiveChore, completing, areaById } = useChores();
+const { complete, archiveChore, completing, areaById, setNeeded } = useChores();
 const { memberById } = useActiveMembers();
 const { user } = useAuth();
 
@@ -26,13 +26,19 @@ const area = computed(() => (props.showArea ? areaById(props.chore.area_id) : nu
 /** Bar fill: 100 % right after doing it, empty when due. */
 const fillPct = computed(() => {
   const f = fresh.value;
-  if (!f || props.chore.kind !== 'recurring') return null;
+  if (!f || !props.chore.interval_days || props.chore.kind === 'once') return null;
   return Math.max(0, Math.min(1, 1 - f.ratio)) * 100;
 });
 
 const dueText = computed(() => {
   const c = props.chore;
   const f = fresh.value;
+  if (c.kind === 'on_demand') {
+    if (c.needed_since) return 'Ist dran';
+    if (onDemand.value) return 'Wieder dran';
+    if (f && c.next_due) return f.daysLeft === 1 ? 'Ab morgen wieder dran' : `In ${f.daysLeft} Tagen wieder dran`;
+    return null;
+  }
   if (c.kind === 'recurring' && c.next_due) {
     if (!f) return intervalLabel(c.interval_days!);
     if (f.daysLeft === 0) return 'Heute fällig';
@@ -42,6 +48,10 @@ const dueText = computed(() => {
   if (c.due_date) return relativeDayLabel(c.due_date);
   return null;
 });
+
+/** On-demand chore that is "dran" right now. */
+const onDemand = computed(() => onDemandDue(props.chore));
+const canFlag = computed(() => props.chore.kind === 'on_demand' && !onDemand.value);
 
 const dueClass = computed(() => {
   const s = fresh.value?.state;
@@ -91,12 +101,24 @@ const onComplete = () => {
             :style="{ width: `${Math.max(fillPct, fresh!.state === 'fresh' || fresh!.state === 'soon' ? 6 : 100)}%` }"
           />
         </span>
-        <span v-if="dueText || chore.kind === 'recurring'" class="flex items-center gap-2 text-xs mt-1">
+        <span v-if="dueText || chore.kind !== 'once'" class="flex items-center gap-2 text-xs mt-1">
           <span v-if="dueText" class="flex items-center gap-1" :class="dueClass">
-            <CalendarIcon v-if="chore.kind === 'once'" class="h-3.5 w-3.5" />{{ dueText }}
+            <CalendarIcon v-if="chore.kind === 'once'" class="h-3.5 w-3.5" />
+            <BellAlertIcon v-else-if="chore.needed_since" class="h-3.5 w-3.5" />{{ dueText }}
           </span>
           <span v-if="chore.kind === 'recurring'" class="text-base-content/45">{{ intervalLabel(chore.interval_days!) }}</span>
+          <span v-else-if="chore.kind === 'on_demand'" class="text-base-content/45">{{ rhythmLabel(chore.interval_days) }}</span>
         </span>
+      </button>
+
+      <button
+        v-if="canFlag"
+        type="button"
+        class="btn btn-xs rounded-full border-0 bg-base-200 gap-1 shrink-0"
+        title="Sagt den anderen, dass die Aufgabe jetzt ansteht"
+        @click="setNeeded(chore, true)"
+      >
+        <BellAlertIcon class="h-3.5 w-3.5" /> Ist dran
       </button>
 
       <div class="flex flex-col items-end gap-1 shrink-0">
