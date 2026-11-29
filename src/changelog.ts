@@ -30,6 +30,11 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '2.7.1',
+    date: '2026-11-29',
+    items: ['Aufgaben: Die Zahl an „Quests“ und „Shop“ bleibt auf schmalen Handys in derselben Zeile.'],
+  },
+  {
     version: '2.7.0',
     date: '2026-11-29',
     title: 'Bei Bedarf & Zusammen erledigt',

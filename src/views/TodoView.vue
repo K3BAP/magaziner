@@ -226,14 +226,14 @@ const openTemplates = (only: boolean) => {
         :key="v.key"
         role="tab"
         type="button"
-        class="tab gap-1.5"
+        class="tab gap-1 px-1 flex-nowrap whitespace-nowrap"
         :class="{ 'tab-active': view === v.key }"
         :aria-selected="view === v.key"
         @click="setView(v.key)"
       >
         {{ v.label }}
-        <span v-if="v.key === 'quests' && questBadge" class="badge badge-xs badge-accent">{{ questBadge }}</span>
-        <span v-if="v.key === 'shop' && toFulfil.length" class="badge badge-xs badge-accent">{{ toFulfil.length }}</span>
+        <span v-if="v.key === 'quests' && questBadge" class="badge badge-xs badge-accent shrink-0 px-1.5">{{ questBadge }}</span>
+        <span v-if="v.key === 'shop' && toFulfil.length" class="badge badge-xs badge-accent shrink-0 px-1.5">{{ toFulfil.length }}</span>
       </button>
     </div>
 
