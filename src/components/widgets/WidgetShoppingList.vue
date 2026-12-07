@@ -5,10 +5,9 @@ import { useShoppingLists } from '../../composables/useShoppingLists';
 import { ShoppingCartIcon } from '@heroicons/vue/24/outline';
 import WidgetShell from './WidgetShell.vue';
 
-const { items, loading } = useShoppingList();
+const { items, openItems: open, loading } = useShoppingList();
 const { activeList } = useShoppingLists();
 
-const open = computed(() => items.value.filter((i) => !i.is_completed));
 const preview = computed(() => open.value.slice(0, 2));
 </script>
 

@@ -30,6 +30,8 @@ const {
   addItem,
   loading,
   completedCount,
+  countedItems,
+  openItems,
   deleteCompleted,
   suggestions,
 } = useShoppingList();
@@ -62,8 +64,9 @@ const openGroups = computed(() =>
     .filter((g) => g.items.length > 0),
 );
 const completedItems = computed(() => items.value.filter((i) => i.is_completed));
-const openCount = computed(() => items.value.length - completedCount.value);
-const progress = computed(() => (items.value.length ? completedCount.value / items.value.length : 0));
+// Offers whose day is still ahead don't count yet (see `countedItems`).
+const openCount = computed(() => openItems.value.length);
+const progress = computed(() => (countedItems.value.length ? completedCount.value / countedItems.value.length : 0));
 const initialLoading = computed(() => loading.value && items.value.length === 0);
 
 const suggestionList = computed(() =>
@@ -99,7 +102,7 @@ const handleClearCompleted = () => deleteCompleted();
         <div class="h-full bg-primary rounded-full transition-[width] duration-500" :style="{ width: `${progress * 100}%` }" />
       </div>
       <span class="text-xs font-semibold text-base-content/60 tabular-nums">
-        {{ openCount === 0 ? 'Alles im Wagen 🎉' : `${openCount} offen` }}
+        {{ openCount > 0 ? `${openCount} offen` : completedCount > 0 ? 'Alles im Wagen 🎉' : 'Nichts fällig' }}
       </span>
       <span
         v-if="realtimeStatus === 'live'"

@@ -30,6 +30,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '2.7.3',
+    date: '2026-12-07',
+    items: [
+      'Einkaufsliste: Vorgemerkte Angebote zählen erst ab ihrem Angebotstag – vorher fließen sie nicht in den Fortschrittsbalken, die „offen“-Zahl und die Zahl am Einkauf-Tab ein.',
+    ],
+  },
+  {
     version: '2.7.2',
     date: '2026-11-29',
     items: ['Team-Widget und Team-Karte: Die Avatare lassen sich nicht mehr versehentlich scrollen.'],

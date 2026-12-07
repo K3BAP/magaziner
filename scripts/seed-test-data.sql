@@ -85,6 +85,12 @@ begin
     ('00000000-0000-4000-8000-000000000106', v_hh, v_list_a, v_drinks,  'Sprudelwasser',  true,  v_now - interval '6 min'),
     ('00000000-0000-4000-8000-000000000107', v_hh, v_list_a, v_misc,    'Geschenkpapier', false, v_now - interval '7 min');
 
+  -- Angebote: eins läuft heute („Jetzt im Angebot“, zählt mit), eins erst in fünf
+  -- Tagen („Bald im Angebot“ — zählt weder im Fortschritt noch im Tab-Badge).
+  insert into public.shopping_list (id, household_id, list_id, category_id, title, is_completed, created_at) values
+    ('00000000-0000-4000-8000-000000000108', v_hh, v_list_a, v_snacks, to_char(current_date,     'DD.MM.') || ' Kesselchips', false, v_now - interval '8 min'),
+    ('00000000-0000-4000-8000-000000000109', v_hh, v_list_a, v_meat,   to_char(current_date + 5, 'DD.MM.') || ' Räucherlachs', false, v_now - interval '9 min');
+
   -- Liste B: eigener Bestand, um die Listen-Isolation zu prüfen.
   insert into public.shopping_list (id, household_id, list_id, category_id, title, is_completed, created_at) values
     ('00000000-0000-4000-8000-000000000201', v_hh, v_list_b, v_household, 'Zahnpasta', false, v_now - interval '1 min'),

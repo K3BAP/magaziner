@@ -22,12 +22,13 @@ import { keyboardOpen } from '../../composables/useKeyboardInset';
 
 const route = useRoute();
 const router = useRouter();
-const { items: shoppingItems } = useShoppingList();
+const { openItems: openShoppingItems } = useShoppingList();
 const { dueForMe } = useChores();
 
 const showMore = ref(false);
 
-const openShopping = computed(() => shoppingItems.value.filter((i) => !i.is_completed).length);
+// Offers whose day is still ahead don't count yet.
+const openShopping = computed(() => openShoppingItems.value.length);
 
 const tabs = computed(() => [
   { key: 'dashboard', label: 'Übersicht', to: 'dashboard', icon: HomeIcon, active: HomeSolid, badge: 0 },

@@ -26,7 +26,7 @@ touching it, the project has an isolated test fixture.
 The pieces:
 
 - `scripts/seed-test-data.sql` — idempotent fixture (test household, two shopping lists with
-  checked and unchecked entries, aisles, chores in every freshness state and assignment mode with
+  checked and unchecked entries, an offer running today and one still ahead, aisles, chores in every freshness state and assignment mode with
   three days of completions (95 XP, streak 3 — the next completion is a level-up), on-demand chores
   (rhythm ran out, resting, without rhythm), a shop with four
   rewards, an open voucher and a cancelled one (54 coins), two locations with products

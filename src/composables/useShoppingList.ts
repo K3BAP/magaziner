@@ -114,6 +114,17 @@ const offerFor = (item: ShoppingItem): ItemOffer | null => {
     return { ...parsed, isFuture: parsed.date.getTime() > today.value.getTime() };
 };
 
+// An open entry whose offer day is still ahead is only a reminder, not
+// something to buy yet: it stays out of the progress bar, the "offen" counts
+// and the tab badge until its day comes. Once ticked it counts like any other
+// entry — it's in the cart.
+const isWaitingOffer = (item: ShoppingItem) => !item.is_completed && !!offerFor(item)?.isFuture;
+
+/** Entries that count towards progress: everything except waiting offers. */
+const countedItems = computed(() => items.value.filter(i => !isWaitingOffer(i)));
+/** Open entries to buy now — waiting offers excluded. */
+const openItems = computed(() => countedItems.value.filter(i => !i.is_completed));
+
 export function useShoppingList() {
 
     const { activeHouseholdId } = useActiveHousehold();
@@ -455,6 +466,8 @@ export function useShoppingList() {
         offerFor,
         groupedItems,
         completedCount,
+        countedItems,
+        openItems,
         fetchItems,
         addItem,
         toggleItem,
