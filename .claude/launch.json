@@ -14,13 +14,6 @@
       "runtimeArgs": ["run", "dev:http", "--", "--port", "5174", "--strictPort"],
       "port": 5174,
       "url": "http://localhost:5174"
-    },
-    {
-      "name": "magaziner-win",
-      "runtimeExecutable": "powershell",
-      "runtimeArgs": ["-NoProfile", "-Command", "$env:NO_HTTPS='1'; node node_modules/vite/bin/vite.js --port 5173 --strictPort"],
-      "port": 5173,
-      "url": "http://localhost:5173"
     }
   ]
 }
