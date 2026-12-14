@@ -30,6 +30,15 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '2.8.0',
+    date: '2026-12-14',
+    title: 'Überfälliges zieht stärker',
+    items: [
+      'Team-Energie: Eine überfällige Aufgabe kostet jede Nacht mehr – am ersten Tag wenig, nach einer Woche richtig viel (bis zu 20 pro Aufgabe, 40 pro Nacht). So spürt ihr auch eine einzelne liegengebliebene Aufgabe.',
+      'An jeder überfälligen Aufgabe steht, wie viel Energie sie heute Nacht kostet, und unter dem Energie-Balken der erwartete Abzug insgesamt.',
+    ],
+  },
+  {
     version: '2.7.3',
     date: '2026-12-07',
     items: [

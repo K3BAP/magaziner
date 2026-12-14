@@ -75,6 +75,7 @@ export interface ChoreLike {
   current_assignee: string | null;
   needed_since?: string | null;
   last_done_at?: string | null;
+  completed_at?: string | null;
 }
 
 /** On-demand chore that is "dran": flagged, or its usual rhythm ran out. */
@@ -130,6 +131,40 @@ export const FRESHNESS_TONE: Record<Freshness, string> = {
   due: 'bg-error/60',
   overdue: 'bg-error',
 };
+
+/** Energy points per effort (`private.effort_points`): energy gained per completion. */
+export const EFFORT_POINTS: Record<Effort, number> = { mini: 1, small: 2, medium: 3, large: 4 };
+
+/**
+ * Days ahead of today the next nightly energy run counts for. The cron job runs
+ * at 02:05 UTC (3 Uhr in Berlin), so before 3 in the morning it is still today.
+ */
+export function nextDecayOffset(now = new Date()): number {
+  return now.getHours() < 3 ? 0 : 1;
+}
+
+/** How many days the chore has been red `offset` days from today (0 = not red). Mirrors `private.red_days`. */
+export function redDays(c: ChoreLike, offset = 0): number {
+  if (c.kind === 'recurring' && c.next_due && c.interval_days) {
+    const late = offset - daysUntil(c.next_due);
+    const from = Math.max(2, Math.ceil(c.interval_days / 2));
+    return late >= from ? late - from + 1 : 0;
+  }
+  if (c.kind === 'once' && c.due_date && !c.completed_at) {
+    const late = offset - daysUntil(c.due_date);
+    return late >= 2 ? late - 1 : 0;
+  }
+  return 0;
+}
+
+/** Max energy one red chore drains per night, and per household (see `private.decay_energy`). */
+export const DRAIN_MAX_CHORE = 20;
+export const DRAIN_MAX_NIGHT = 40;
+
+/** Energy the chore drains in the run `offset` days ahead: effort × days red, growing every night. */
+export function energyDrain(c: ChoreLike, offset = nextDecayOffset()): number {
+  return Math.min(DRAIN_MAX_CHORE, EFFORT_POINTS[c.effort] * redDays(c, offset));
+}
 
 export type RewardFlag = 'unpopular' | 'on_time' | 'early' | 'rescue' | 'swap' | 'joint';
 

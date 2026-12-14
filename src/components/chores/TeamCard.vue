@@ -6,18 +6,20 @@
  */
 import { computed } from 'vue';
 import { useGame } from '../../composables/useGame';
+import { useChores } from '../../composables/useChores';
 import { useActiveMembers } from '../../composables/useHouseholdMembers';
 import { useAuth } from '../../composables/useAuth';
 import LevelAvatar from './LevelAvatar.vue';
-import { levelProgress, levelTitle } from '../../utils/game';
+import { levelProgress, levelTitle, energyDrain, nextDecayOffset, DRAIN_MAX_NIGHT } from '../../utils/game';
 import { energyMood } from '../../data/gameCatalog';
-import { parseLocalDate } from '../../utils/date';
+import { parseLocalDate, addDaysISO, todayLocalISO } from '../../utils/date';
 
 const emit = defineEmits<{ (e: 'vacation'): void; (e: 'profile', userId: string): void }>();
 
 const { status, teamWeekXp, me, daysLeftInWeek } = useGame();
 const { members } = useActiveMembers();
 const { user } = useAuth();
+const { chores } = useChores();
 
 const rows = computed(() =>
   members.value.map((m) => {
@@ -41,6 +43,17 @@ const toneOf = (userId: string) => TONES[Math.max(0, members.value.findIndex((m)
 
 const energy = computed(() => status.value?.energy ?? 80);
 const mood = computed(() => energyMood(energy.value));
+/** Expected loss in the coming night, like `private.decay_energy` (skips pauses and away assignees). */
+const drainTonight = computed(() => {
+  const offset = nextDecayOffset();
+  const night = addDaysISO(todayLocalISO(), offset);
+  if (status.value?.paused_until && status.value.paused_until >= night) return 0;
+  const away = new Set((status.value?.members ?? []).filter((m) => m.away_until && m.away_until >= night).map((m) => m.user_id));
+  const sum = chores.value
+    .filter((c) => !c.archived_at && !(c.current_assignee && away.has(c.current_assignee)))
+    .reduce((n, c) => n + energyDrain(c, offset), 0);
+  return Math.min(DRAIN_MAX_NIGHT, sum);
+});
 const goal = computed(() => status.value?.goal_xp ?? 0);
 const reached = computed(() => goal.value > 0 && teamWeekXp.value >= goal.value);
 const scale = computed(() => Math.max(goal.value, teamWeekXp.value, 1));
@@ -102,7 +115,9 @@ const shortDate = (iso: string) => parseLocalDate(iso).toLocaleDateString('de-DE
         <div class="h-2 rounded-full bg-base-content/10 overflow-hidden" role="progressbar" :aria-valuenow="energy" aria-valuemin="0" aria-valuemax="100" aria-label="Team-Energie">
           <span class="block h-full rounded-full transition-[width] duration-700" :class="mood.tone" :style="{ width: `${energy}%` }" />
         </div>
-        <p class="text-[11px] text-base-content/50 mt-1">{{ mood.hint }}</p>
+        <p class="text-[11px] text-base-content/50 mt-1">
+          {{ mood.hint }}<template v-if="drainTonight && energy > 0"> · <span class="text-error font-semibold tabular-nums">heute Nacht −{{ drainTonight }}</span></template>
+        </p>
       </div>
     </div>
 

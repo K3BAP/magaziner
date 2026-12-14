@@ -93,7 +93,9 @@ XP and coin balances are `SUM()`s over the ledger; `game_status()` returns them 
 The reward formula lives in SQL and is mirrored in `src/utils/game.ts` (`xpPreview`) for the
 "+XP" chip — change both together. "Löschen" archives (`archived_at`) so history stays linked.
 
-Team layer (M2): `household_game_state` holds energy (0–100, coin factor ×1.2 ≥ 80 / ×0.5 < 30),
+Team layer (M2): `household_game_state` holds energy (0–100, coin factor ×1.2 ≥ 80 / ×0.5 < 30; the nightly
+decay escalates: each red chore costs effort points × days red, max 20 per chore and 40 per night —
+`private.energy_drain`, mirrored in `energyDrain` in `src/utils/game.ts`),
 the current `week_start`, `weekly_goal_xp` and `goal_streak`. The week rolls over **lazily**:
 `private.ensure_week` (called by `game_status` and `complete_chore`) closes the old week into
 `game_weeks` (the recap), pays the goal bonus and draws three `game_quests`. The pg_cron job

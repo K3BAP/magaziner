@@ -7,7 +7,7 @@ import SwipeRow from '../ui/SwipeRow.vue';
 import UserAvatar from '../ui/UserAvatar.vue';
 import { CheckIcon, ArrowPathIcon, ScaleIcon, CalendarIcon, BellAlertIcon } from '@heroicons/vue/24/outline';
 import { relativeDayLabel } from '../../utils/date';
-import { freshness, FRESHNESS_TONE, intervalLabel, rhythmLabel, onDemandDue, xpPreview } from '../../utils/game';
+import { freshness, FRESHNESS_TONE, intervalLabel, rhythmLabel, onDemandDue, xpPreview, energyDrain } from '../../utils/game';
 
 const props = defineProps<{ chore: Chore; showArea?: boolean }>();
 const emit = defineEmits<{ (e: 'edit', chore: Chore): void }>();
@@ -20,6 +20,8 @@ const done = computed(() => props.chore.kind === 'once' && !!props.chore.complet
 const busy = computed(() => completing.value.has(props.chore.id));
 const fresh = computed(() => (done.value ? null : freshness(props.chore)));
 const preview = computed(() => xpPreview(props.chore, user.value?.id));
+/** Team energy this chore costs in the coming night (grows every night it stays red). */
+const drain = computed(() => (done.value ? 0 : energyDrain(props.chore)));
 const assignee = computed(() => memberById(props.chore.current_assignee));
 const area = computed(() => (props.showArea ? areaById(props.chore.area_id) : null));
 
@@ -106,7 +108,12 @@ const onComplete = () => {
             <CalendarIcon v-if="chore.kind === 'once'" class="h-3.5 w-3.5" />
             <BellAlertIcon v-else-if="chore.needed_since" class="h-3.5 w-3.5" />{{ dueText }}
           </span>
-          <span v-if="chore.kind === 'recurring'" class="text-base-content/45">{{ intervalLabel(chore.interval_days!) }}</span>
+          <span
+            v-if="drain > 0"
+            class="text-error font-semibold tabular-nums"
+            :title="`Kostet heute Nacht ${drain} Team-Energie – jede Nacht mehr, bis sie erledigt ist`"
+          >−{{ drain }} Energie</span>
+          <span v-else-if="chore.kind === 'recurring'" class="text-base-content/45">{{ intervalLabel(chore.interval_days!) }}</span>
           <span v-else-if="chore.kind === 'on_demand'" class="text-base-content/45">{{ rhythmLabel(chore.interval_days) }}</span>
         </span>
       </button>

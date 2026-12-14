@@ -96,7 +96,11 @@ Konfetti aus und zählt +10 Münzen.
 ### 2.5 Team-Energie (die Strafe)
 Der Haushalt hat einen Energie-Wert von 0 bis 100 (Start: 80), dargestellt als Balken neben einem
 kleinen Hausgeist (Emoji-Stimmung 😄 🙂 😐 😩).
-- **Abzug** (täglich um 03:00 Uhr): pro überfälliger Aufgabe 1/2/3/4 Energie (je nach Aufwand), höchstens −15 pro Tag.
+- **Abzug** (täglich um 03:00 Uhr): pro überfälliger Aufgabe Aufwandspunkte (1/2/3/4) × Tage, die sie schon rot ist –
+  am 1. roten Tag einfach, am 2. doppelt usw., höchstens −20 pro Aufgabe und −40 pro Nacht
+  (`private.red_days`, `private.energy_drain`; gespiegelt in `energyDrain` in `src/utils/game.ts`).
+  Bis 2.7 war es ein fester Abzug von 1–4 pro Aufgabe (max. −15); nach zwei Wochen Praxis hielt der die Energie
+  trotz einer 9 Tage überfälligen Aufgabe bei 90–100, deshalb steigt er jetzt mit jeder Nacht.
 - **Auffüllen**: Jede Erledigung bringt +1/2/3/4 Energie, eine Rettung das Doppelte. Maximum 100.
 - **Wirkung** auf Münzen für alle: ≥ 80 *Hochform* × 1,2 · 30–79 × 1,0 · < 30 *Erschöpft* × 0,5.
   Bei **0** gilt das Wochenziel dieser Woche als gescheitert (Quests laufen weiter).
