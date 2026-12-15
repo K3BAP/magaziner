@@ -61,7 +61,7 @@ export interface ChoreCompletion {
   /** Joint completion: partner rows point at the doer's (primary) row. */
   group_id: string | null;
   /** Kudos other members gave this completion. */
-  kudos: { user_id: string; emoji: string }[];
+  kudos: { user_id: string; emoji: string; created_at?: string }[];
 }
 
 export type ChoreInput = Pick<
@@ -80,6 +80,22 @@ const completing = ref<Set<string>>(new Set());
 export const jointRequest = ref<{ completionId: string; title: string } | null>(null);
 
 const RECENT_DAYS = 14;
+
+// Kudos already announced by a toast on this device don't come up again in the Kudos-Runde.
+const TOASTED_KEY = 'magaziner:kudosToastedUntil';
+export const kudosToastedUntil = (): number => {
+  try {
+    return Number(localStorage.getItem(TOASTED_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+};
+
+export interface KudosResult {
+  status: 'ok' | 'already_given';
+  new_badges?: string[];
+  quests_done?: { key: string; reward: number }[];
+}
 
 const normalize = (row: any): Chore => ({ ...row, rotation: row.rotation ?? [], unpopular: !!row.unpopular });
 const normalizeCompletion = ({ chore_kudos, ...row }: any): ChoreCompletion => ({
@@ -105,7 +121,7 @@ export function useChores() {
         supabase.from('chore_areas').select('*').order('sort').order('created_at'),
         supabase
           .from('chore_completions')
-          .select('id, chore_id, chore_title, area_id, user_id, done_at, xp, coins, flags, group_id, chore_kudos(user_id, emoji)')
+          .select('id, chore_id, chore_title, area_id, user_id, done_at, xp, coins, flags, group_id, chore_kudos(user_id, emoji, created_at)')
           .gte('done_at', since)
           .order('done_at', { ascending: false })
           .limit(80),
@@ -257,7 +273,7 @@ export function useChores() {
       game.announce(res, chore.title);
       const id = res.completion_id!;
       toast.undo(
-        `„${chore.title}“ erledigt · +${res.xp} XP`,
+        `„${chore.title}“ erledigt · +${res.xp}\u00a0XP`,
         () => undo(id),
         otherMembers().length && !partners.length ? { label: '👥 Zusammen', run: () => askJoint(id, chore.title) } : undefined,
       );
@@ -292,7 +308,7 @@ export function useChores() {
     if (done?.chore_id) await refreshChore(done.chore_id);
     game.announce(res, title);
     const names = partners.map((id) => game.displayName(id)).join(', ');
-    toast.undo(partners.length ? `Zusammen mit ${names} · je +${res.xp} XP` : `Allein erledigt · +${res.xp} XP`, () => undo(res.completion_id!));
+    toast.undo(partners.length ? `Zusammen mit ${names} · je +${res.xp}\u00a0XP` : `Allein erledigt · +${res.xp}\u00a0XP`, () => undo(res.completion_id!));
     game.refresh();
     return res;
   };
@@ -316,7 +332,7 @@ export function useChores() {
     const since = new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString();
     const { data, error } = await supabase
       .from('chore_completions')
-      .select('id, chore_id, chore_title, area_id, user_id, done_at, xp, coins, flags, group_id, chore_kudos(user_id, emoji)')
+      .select('id, chore_id, chore_title, area_id, user_id, done_at, xp, coins, flags, group_id, chore_kudos(user_id, emoji, created_at)')
       .gte('done_at', since)
       .order('done_at', { ascending: false })
       .limit(80);
@@ -405,7 +421,7 @@ export function useChores() {
     game.refreshSoon();
   };
 
-  const addKudosLocal = (completionId: string, k: { user_id: string; emoji: string }) => {
+  const addKudosLocal = (completionId: string, k: ChoreCompletion['kudos'][number]) => {
     const c = recent.value.find((r) => r.id === completionId);
     if (!c || c.kudos.some((x) => x.user_id === k.user_id)) return false;
     c.kudos = [...c.kudos, k];
@@ -415,28 +431,44 @@ export function useChores() {
   const applyRemoteKudos = (event: 'INSERT' | 'UPDATE' | 'DELETE', row: any) => {
     // Kudos are never removed on their own; a deleted completion takes them along.
     if (event === 'DELETE' || !row) return;
-    addKudosLocal(row.completion_id, { user_id: row.user_id, emoji: row.emoji });
+    const added = addKudosLocal(row.completion_id, { user_id: row.user_id, emoji: row.emoji, created_at: row.created_at });
+    if (added) announceKudos(row);
     game.refreshSoon();
   };
 
-  /** One kudos per completion and giver; the doer gets +1 coin. */
-  const giveKudos = async (completion: ChoreCompletion, emoji: KudosEmoji) => {
+  /** Someone praised me while the app is open (otherwise the Kudos-Runde tells me). */
+  const announceKudos = (row: any) => {
     const me = user.value?.id;
-    if (!me || completion.user_id === me) return false;
-    if (!addKudosLocal(completion.id, { user_id: me, emoji })) return false;
+    if (document.hidden || row.user_id === me) return;
+    const mine = recent.value.some((r) => (r.id === row.completion_id || r.group_id === row.completion_id) && r.user_id === me);
+    if (!mine) return;
+    const title = recent.value.find((r) => r.id === row.completion_id)?.chore_title;
+    toast.show(`${row.emoji} ${game.displayName(row.user_id)} feiert dich für „${title}“ · +1 🪙`, { kind: 'success', duration: 6000 });
+    try {
+      localStorage.setItem(TOASTED_KEY, String(new Date(row.created_at).getTime()));
+    } catch {
+      /* ignore — private mode */
+    }
+  };
+
+  /** One kudos per completion and giver; the doer gets +1 coin. `quiet` skips the toast (null = failed). */
+  const giveKudos = async (completion: ChoreCompletion, emoji: KudosEmoji, quiet = false): Promise<KudosResult | null> => {
+    const me = user.value?.id;
+    if (!me || completion.user_id === me) return null;
+    if (!addKudosLocal(completion.id, { user_id: me, emoji })) return null;
     const { data, error } = await supabase.rpc('give_kudos', { p_completion_id: completion.id, p_emoji: emoji });
     if (error) {
       const c = recent.value.find((r) => r.id === completion.id);
       if (c) c.kudos = c.kudos.filter((k) => k.user_id !== me);
       toast.error('Kudos konnten nicht gesendet werden.', error);
-      return false;
+      return null;
     }
-    const res = data as { status: string; new_badges?: string[]; quests_done?: unknown[] };
+    const res = data as KudosResult;
     if (res.status === 'ok') {
-      toast.success(`${emoji} an ${game.displayName(completion.user_id)} geschickt · +1 🪙`);
-      game.refresh();
+      if (!quiet) toast.success(`${emoji} an ${game.displayName(completion.user_id)} geschickt · +1 🪙`);
+      game.refreshSoon();
     }
-    return true;
+    return res;
   };
 
   const clearChores = () => {

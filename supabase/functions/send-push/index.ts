@@ -2,7 +2,7 @@
 //
 // Aufgerufen von `private.trg_finance_push` bzw. `private.enqueue_push` (pg_net)
 // mit `{ event_id }`. Event-Arten: finance, chore_done, reward_redeemed,
-// energy_low, digest. Die Funktion löst das Event über `claim_push_event` (nur
+// energy_low, digest, kudos. Die Funktion löst das Event über `claim_push_event` (nur
 // service_role) ein – ein gefälschter oder wiederholter Aufruf findet nichts
 // und verschickt nichts. Deshalb läuft sie mit verify_jwt = false.
 //
@@ -20,7 +20,7 @@ interface Subscription {
   auth: string;
 }
 
-type EventKind = 'finance' | 'chore_done' | 'reward_redeemed' | 'energy_low' | 'digest';
+type EventKind = 'finance' | 'chore_done' | 'reward_redeemed' | 'energy_low' | 'digest' | 'kudos';
 
 interface ClaimedEvent {
   household_id: string;
@@ -107,6 +107,14 @@ function compose(ev: ClaimedEvent): Message {
         tag: `digest-${ev.household_id}`,
       };
     }
+    case 'kudos':
+      return {
+        title: titled('Kudos für dich!'),
+        body: `${str(p.emoji) || '👏'} ${who} feiert dich für „${str(p.title) || 'eine Aufgabe'}“ (+1 🪙)`,
+        url: '/todos',
+        // One line per giver: a whole round of kudos replaces itself.
+        tag: `kudos-${ev.household_id}-${who}`,
+      };
     case 'finance':
       return composeFinance(ev);
   }

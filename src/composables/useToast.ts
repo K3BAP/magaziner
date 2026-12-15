@@ -17,7 +17,7 @@ export interface Toast {
   kind: ToastKind;
   message: string;
   action?: ToastAction;
-  /** Optional second button, left of `action` (e.g. „Zusammen“ next to „Rückgängig“). */
+  /** Optional second, highlighted button next to `action` (e.g. „Zusammen“ next to „Rückgängig“). */
   secondary?: ToastAction;
   duration: number;
 }

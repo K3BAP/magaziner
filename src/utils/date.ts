@@ -73,6 +73,17 @@ export function relativeDayLabel(iso: string): string {
   return formatShortDate(iso);
 }
 
+/** Past moment: „gerade eben“, „vor 5 Min.“, „vor 3 Std.“, „gestern“, „vor 4 Tagen“. */
+export function relativeTime(iso: string): string {
+  const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'gerade eben';
+  if (m < 60) return `vor ${m} Min.`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `vor ${h} Std.`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? 'gestern' : `vor ${d} Tagen`;
+}
+
 /** Time-of-day greeting. */
 export function greeting(now = new Date()): string {
   const h = now.getHours();

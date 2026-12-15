@@ -78,6 +78,7 @@ export function energyMood(energy: number): EnergyMood {
 /** Kudos reactions (must match the check in `chore_kudos`). */
 export const KUDOS_EMOJIS = ['👏', '💪', '✨', '❤️'] as const;
 export type KudosEmoji = (typeof KUDOS_EMOJIS)[number];
+export const KUDOS_LABEL: Record<KudosEmoji, string> = { '👏': 'Applaus', '💪': 'Stark', '✨': 'Glänzt', '❤️': 'Danke' };
 
 /** Price tiers for new rewards (at roughly 50–70 coins per person and week). */
 export const REWARD_PRICES = [

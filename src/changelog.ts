@@ -30,6 +30,17 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '2.9.0',
+    date: '2026-12-15',
+    title: 'Kudos-Runde',
+    items: [
+      'Kudos-Runde: Haben andere etwas erledigt, während du weg warst, zeigt dir die App beim Öffnen Karte für Karte, was passiert ist. Ein Tipp auf 👏 💪 ✨ oder ❤️ und es regnet Kudos.',
+      'Wer dich gefeiert hat, siehst du jetzt auch: als Benachrichtigung, als Meldung in der App oder gesammelt zu Beginn der Kudos-Runde. Den Schalter „Kudos“ findest du in den Einstellungen unter Benachrichtigungen.',
+      'Meldungen am unteren Rand sind neu gestaltet: gut lesbar im dunklen Modus, und zwei Knöpfe bekommen ihre eigene Zeile.',
+      'Team-Karte: XP der Woche, Serie und Münzen stehen pro Person beschriftet untereinander.',
+    ],
+  },
+  {
     version: '2.8.0',
     date: '2026-12-14',
     title: 'Überfälliges zieht stärker',

@@ -6,6 +6,7 @@ import { useInventory } from './composables/useInventory';
 import { useChores } from './composables/useChores';
 import { useGame } from './composables/useGame';
 import { useRewards } from './composables/useRewards';
+import { useKudosRound } from './composables/useKudosRound';
 import { useShoppingList } from './composables/useShoppingList';
 import { useShoppingLists } from './composables/useShoppingLists';
 import { useShoppingCategories } from './composables/useShoppingCategories';
@@ -30,6 +31,7 @@ import OfflineBanner from './components/ui/OfflineBanner.vue';
 import RewardBurst from './components/chores/RewardBurst.vue';
 import LevelUpSheet from './components/chores/LevelUpSheet.vue';
 import JointSheet from './components/chores/JointSheet.vue';
+import KudosRoundSheet from './components/chores/KudosRoundSheet.vue';
 
 // Track the on-screen keyboard once for the whole app (publishes --keyboard-inset).
 useKeyboardInset();
@@ -42,6 +44,7 @@ const inventory = useInventory();
 const chores = useChores();
 const game = useGame();
 const shop = useRewards();
+const kudosRound = useKudosRound();
 const shoppingItems = useShoppingList();
 const shoppingLists = useShoppingLists();
 const shoppingCategories = useShoppingCategories();
@@ -65,9 +68,12 @@ const refetchShopping = async () => {
   await shoppingItems.fetchItems();
 };
 
-const refetchAllData = () => {
+/** `greet`: the member was away, so offer the Kudos-Runde once the chores are there. */
+const refetchAllData = (greet = true) => {
   inventory.fetchInventory();
-  chores.fetchChores();
+  chores.fetchChores().then(() => {
+    if (greet) kudosRound.check();
+  });
   game.fetchStatus();
   shop.fetchRewards();
   recipes.fetchRecipes();
@@ -84,6 +90,7 @@ const clearAllData = () => {
   chores.clearChores();
   game.clearGame();
   shop.clearRewards();
+  kudosRound.clearRound();
   shoppingItems.clearItems();
   shoppingLists.clearLists();
   shoppingCategories.clearCategories();
@@ -134,8 +141,9 @@ const onVisibility = () => {
     hiddenAt = Date.now();
     return;
   }
-  if (user.value && hiddenAt && Date.now() - hiddenAt > 60_000) {
-    refetchAllData();
+  const away = hiddenAt ? Date.now() - hiddenAt : 0;
+  if (user.value && away > 60_000) {
+    refetchAllData(away > 5 * 60_000);
     realtime.start(activeHouseholdId.value);
   }
   hiddenAt = 0;
@@ -163,6 +171,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
 
     <TheTabBar />
     <ChangelogModal />
+    <KudosRoundSheet />
   </div>
 
   <ToastHost />

@@ -490,6 +490,18 @@ und Links darauf zeigen. Offen bleibt nur die Balance (siehe 7.).
 - Getestet per SQL mit einem temporären zweiten Mitglied in einer zurückgerollten Transaktion; im Browser nur mit
   einer Person (der „Zusammen“-Knopf erscheint erst ab zwei Mitgliedern).
 
+## 6c. Nachtrag 2.9.0 – Kudos-Runde (2026-12-15)
+
+- **Anlass**: Kudos waren nur im eingeklappten Verlauf zu finden und kamen unbemerkt an.
+- **Kudos-Runde**: Beim Öffnen oder nach mehr als 5 Minuten im Hintergrund erst die erhaltenen Kudos, dann bis zu sechs
+  Karten mit Erledigungen der anderen (Rettungen zuerst, dann nach XP); der Rest steht im Verlauf. Jede Erledigung kommt
+  einmal dran, gemerkt in `game_member_state.kudos_seen_at`. Beim ersten Mal reicht der Blick zwei Tage zurück,
+  sonst höchstens sieben. Andere Sheets (Neuigkeiten, Wochenrückblick) haben Vorrang.
+- **Erhaltene Kudos**: Push-Art und Topic `kudos` (Trigger auf `chore_kudos`, an alle Beteiligten), Toast bei offener App.
+  Mehrere Kudos einer Person ersetzen sich auf dem Gerät.
+- Getestet per SQL mit einem temporären zweiten Mitglied in einer zurückgerollten Transaktion, die Runde im Browser mit
+  simulierten Antworten; echte Push-Zustellung nicht.
+
 ## 7. Offene Punkte / Risiken
 - **Balance**: XP-, Münz- und Energie-Werte sind geschätzt. Ich plane nach ca. 2 Wochen einen Blick auf
   `game_weeks` ein (Ziel zu leicht oder zu schwer? Energie ständig bei 100 oder bei 0?).

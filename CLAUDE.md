@@ -118,6 +118,12 @@ completion, never your own — books +1 coin for the doer with `ref_id` = the co
 the completion removes it too. `member_stats(user)` (SECURITY INVOKER) feeds the profile sheet.
 Kudos can't be exercised end-to-end in the one-member test household.
 
+Kudos-Runde (`useKudosRound` + `KudosRoundSheet`, mounted in `App.vue`): at app start and after > 5 min in the
+background it presents received kudos and up to six completions of others since
+`game_member_state.kudos_seen_at` (moved forward only, by `mark_kudos_seen`), once no other sheet is open.
+Kudos arriving while the app is visible show a toast instead (`announceKudos` in `useChores`). To try it with
+one member, wrap `window.fetch` in the page with fake members/completions and dispatch `visibilitychange`.
+
 ### Push notifications
 
 Web-Push for finance and chores. Flow: `finance_transactions` INSERT → trigger
@@ -130,12 +136,12 @@ sends with `web-push` and deletes subscriptions that answer 404/410. Logs: `[sen
 function logs.
 
 - Chores (M4): events have a `kind` (`finance` default, `chore_done`, `reward_redeemed`, `energy_low`,
-  `digest`), a `payload` and optional `recipient_ids`, queued through `private.enqueue_push` (skips the
+  `digest`, `kudos`), a `payload` and optional `recipient_ids`, queued through `private.enqueue_push` (skips the
   HTTP call when no matching subscription exists, never raises). Sources: triggers on
   `chore_completions` (a deferred constraint trigger, so a joint completion is announced once with all
-  names and never to its participants) / `reward_redemptions`, `private.decay_energy` (first drop below 30) and the
+  names and never to its participants) / `reward_redemptions` / `chore_kudos`, `private.decay_energy` (first drop below 30) and the
   pg_cron job `magaziner-game-digest` (06:30 UTC → `private.digest_household` per household).
-  `push_subscriptions.topics` (`finance`, `digest`, `chore_done`, `reward`, `energy`; switched per device
+  `push_subscriptions.topics` (`finance`, `digest`, `chore_done`, `reward`, `energy`, `kudos`; switched per device
   via `set_push_topics`) filters recipients in `claim_push_event`. Test claim filtering in
   `begin; … rollback;` with a fake `https://push.invalid/…` subscription for the test user, and
   `compose()` by inserting an outbox row for the test household and `net.http_post`-ing its id
@@ -152,7 +158,8 @@ function logs.
   `workbox.importScripts`. `npm run dev` registers no service worker, so push can only be tried in
   a build (`npm run build && npm run preview`) or the deployed app. iOS needs the app on the Home
   Screen (16.4+); without `PushManager` the Settings section explains that.
-- New push type: add the kind to the outbox check and `private.push_topic`, enqueue it, and add a
+- New push type: add the kind to the outbox check and `private.push_topic` (new topic: also the `topics` default,
+  `set_push_topics` and `PUSH_TOPICS`; existing devices don't get it on their own), enqueue it, and add a
   branch in `compose()` in the function (redeploy with `verify_jwt = false`).
 
 ### State management
@@ -177,6 +184,7 @@ No Pinia or Vuex. All shared state lives in module-level `ref()`s inside composa
 | `useShoppingLists.ts` / `useShoppingCategories.ts` | Multiple lists per household / aisles |
 | `useChores.ts` | Chores, rooms (`chore_areas`), recent completions; complete/undo via RPC, realtime apply |
 | `useGame.ts` | `game_status()`: per member XP/level/coins/streak/badges/away, team energy, weekly goal, quests, recap; vacation RPCs; `member_stats`; reward events for the „+XP“ burst and level-up sheet |
+| `useKudosRound.ts` | What the Kudos-Runde shows after an absence, and when |
 | `useRewards.ts` | Shop: rewards CRUD, vouchers (redeem / fulfil / cancel via RPC), realtime apply |
 | `useActivity.ts` | Household activity feed (`activity_log`) |
 | `usePush.ts` | Web-Push opt-in for this device (see Push notifications) |
@@ -208,7 +216,7 @@ fallback route for the header's back arrow. Routes are lazy-loaded except the da
 - `src/components/layout/` — `TheAppBar` (title, back arrow, `#header-actions` teleport target, avatar), `TheTabBar` (bottom navigation, publishes `--tabbar-h`), `MoreSheet`.
 - `src/components/ui/` — shared primitives: `BottomSheet` (**the** modal — never use daisyUI `modal`/`<dialog>` or `alert`/`confirm`), `ToastHost`, `ConfirmHost`, `AppFab`, `SwipeRow`, `Stepper`, `EmptyState`, `SectionHeader`, `Skeleton`, `UserAvatar`, `BrandMark`, `OfflineBanner`.
 - `src/components/chores/` — Aufgaben: `ChoreRow` (freshness bar + XP chip), `ChoreSheet` (editor), `TeamCard`, `LevelAvatar`, `RoomGrid`, `QuestBoard` (goal, quests, streak, badges), `VacationSheet`, `WeeklyRecapSheet`, `OnboardingSheet` (intro + starter templates from `src/data/choreTemplates.ts`), `RewardBurst` + `LevelUpSheet` (mounted once in `App.vue`), `RewardShop` + `RewardSheet`, `ProfileSheet`
-  (tap an avatar in the team card), `JointSheet` („Zusammen“ picker for 3+ members, mounted in `App.vue`). The view switches list/rooms/quests/shop via `?view=`; kudos live in the list's Verlauf.
+  (tap an avatar in the team card), `JointSheet` („Zusammen“ picker for 3+ members, mounted in `App.vue`), `KudosRoundSheet`. The view switches list/rooms/quests/shop via `?view=`; kudos live in the list's Verlauf.
 - `src/components/inventory/`, `shopping/` — feature sheets (item form/detail, location, categories, shopping item edit, stock-from-shopping).
 - `src/components/ChangelogModal.vue` — the "What's new" sheet driven by `useChangelog`; entries with `highlights` get a page-by-page tour first.
 

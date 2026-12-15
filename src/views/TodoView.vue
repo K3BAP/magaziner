@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useChores, type Chore } from '../composables/useChores';
 import { useGame } from '../composables/useGame';
 import { useAuth } from '../composables/useAuth';
 import { useActiveMembers } from '../composables/useHouseholdMembers';
 import { freshness } from '../utils/game';
+import { relativeTime } from '../utils/date';
 import ChoreRow from '../components/chores/ChoreRow.vue';
 import ChoreSheet from '../components/chores/ChoreSheet.vue';
 import TeamCard from '../components/chores/TeamCard.vue';
@@ -94,6 +95,19 @@ const VIEWS: { key: View; label: string }[] = [
   { key: 'quests', label: 'Quests' },
   { key: 'shop', label: 'Shop' },
 ];
+// The Kudos-Runde links here for the completions it didn't show.
+const historyEl = ref<HTMLElement | null>(null);
+watch(
+  () => route.query.history,
+  (h) => {
+    if (!h) return;
+    showHistory.value = true;
+    router.replace({ query: { ...route.query, history: undefined } });
+    // After the page transition.
+    setTimeout(() => historyEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
+  },
+  { immediate: true },
+);
 const questBadge = computed(() => (status.value?.quests ?? []).filter((q) => !q.completed_at).length);
 
 const pickRoom = (areaId: string) => {
@@ -167,15 +181,6 @@ const canUndo = (r: { user_id: string | null; done_at: string; chore_id: string 
   return !c || !c.last_done_at || new Date(c.last_done_at).getTime() === new Date(r.done_at).getTime();
 };
 
-const relativeTime = (iso: string) => {
-  const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (m < 1) return 'gerade eben';
-  if (m < 60) return `vor ${m} Min.`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `vor ${h} Std.`;
-  const d = Math.floor(h / 24);
-  return d === 1 ? 'gestern' : `vor ${d} Tagen`;
-};
 const nameOf = (id: string | null) => (id === user.value?.id ? 'Du' : memberById(id)?.display_name ?? 'Jemand');
 
 const quickAdd = async () => {
@@ -315,7 +320,7 @@ const openTemplates = (only: boolean) => {
         </div>
       </section>
 
-      <section v-if="history.length || doneOnce.length">
+      <section v-if="history.length || doneOnce.length" ref="historyEl" class="scroll-mt-20">
         <SectionHeader title="Verlauf" :count="history.length">
           <button type="button" class="btn btn-ghost btn-xs gap-1" @click="showHistory = !showHistory">
             <ChevronDownIcon class="h-4 w-4 transition-transform" :class="showHistory ? '' : '-rotate-90'" />

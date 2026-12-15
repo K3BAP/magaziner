@@ -12,11 +12,12 @@ import { toast } from './useToast';
  * its topics (`push_subscriptions.topics`, set via `set_push_topics`).
  */
 
-export type PushTopic = 'finance' | 'digest' | 'chore_done' | 'reward' | 'energy';
+export type PushTopic = 'finance' | 'digest' | 'chore_done' | 'reward' | 'energy' | 'kudos';
 
 export const PUSH_TOPICS: { key: PushTopic; label: string; hint: string }[] = [
   { key: 'digest', label: 'Morgen-Übersicht', hint: 'Jeden Morgen, was heute für dich dran ist.' },
   { key: 'chore_done', label: 'Erledigte Aufgaben', hint: 'Wenn jemand anderes eine Aufgabe abhakt.' },
+  { key: 'kudos', label: 'Kudos', hint: 'Wenn dich jemand für eine Aufgabe feiert.' },
   { key: 'reward', label: 'Gutscheine', hint: 'Wenn jemand eine Belohnung einlöst.' },
   { key: 'energy', label: 'Energie-Warnung', hint: 'Wenn die Team-Energie unter 30 fällt.' },
   { key: 'finance', label: 'Finanzen', hint: 'Neue Ausgaben und Zahlungen der anderen.' },

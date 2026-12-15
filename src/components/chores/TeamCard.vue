@@ -16,7 +16,7 @@ import { parseLocalDate, addDaysISO, todayLocalISO } from '../../utils/date';
 
 const emit = defineEmits<{ (e: 'vacation'): void; (e: 'profile', userId: string): void }>();
 
-const { status, teamWeekXp, me, daysLeftInWeek } = useGame();
+const { status, teamWeekXp, daysLeftInWeek } = useGame();
 const { members } = useActiveMembers();
 const { user } = useAuth();
 const { chores } = useChores();
@@ -25,12 +25,17 @@ const rows = computed(() =>
   members.value.map((m) => {
     const g = status.value?.members.find((x) => x.user_id === m.user_id);
     const xp = g?.xp_total ?? 0;
+    const streak = g?.streak_current ?? 0;
     return {
       ...m,
       xp,
       progress: levelProgress(xp),
       week: g?.xp_week ?? 0,
-      streak: g?.streak_current ?? 0,
+      stats: [
+        { prefix: 'Diese', label: 'Woche', value: `${g?.xp_week ?? 0} XP` },
+        { prefix: '', label: 'Serie', value: streak ? `🔥 ${streak} ${streak === 1 ? 'Tag' : 'Tage'}` : '–' },
+        { prefix: '', label: 'Münzen', value: `🪙 ${g?.coins ?? 0}` },
+      ],
       away: g?.away_until ?? null,
       isMe: m.user_id === user.value?.id,
     };
@@ -77,32 +82,30 @@ const shortDate = (iso: string) => parseLocalDate(iso).toLocaleDateString('de-DE
       <span class="flex-1">Pause bis {{ shortDate(status.paused_until) }} – keine Energie-Verluste, Streaks ruhen.</span>
     </button>
 
-    <div class="flex flex-wrap items-start gap-x-4 gap-y-3 pb-1">
+    <div class="grid gap-2" :class="multi ? 'grid-cols-2' : ''">
       <button
         v-for="r in rows"
         :key="r.user_id"
         type="button"
-        class="flex items-center gap-3 min-w-0 text-left rounded-2xl pressable"
-        :class="multi ? 'flex-1' : ''"
+        class="min-w-0 text-left rounded-2xl bg-base-200 p-2.5 flex flex-col gap-3 pressable"
         :aria-label="`Profil von ${r.isMe ? 'dir' : r.display_name}`"
         @click="emit('profile', r.user_id)"
       >
-        <LevelAvatar :name="r.display_name" :src="r.avatar_url" :xp="r.xp" />
-        <div class="min-w-0">
-          <p class="font-semibold leading-tight truncate">{{ r.isMe ? 'Du' : r.display_name }}</p>
-          <p class="text-xs text-base-content/55 truncate">
-            <template v-if="r.away">🏖️ weg bis {{ shortDate(r.away) }}</template>
-            <template v-else>{{ levelTitle(r.progress.level) }}</template>
-          </p>
-          <p class="text-xs mt-0.5 flex items-center gap-2 tabular-nums">
-            <span :title="`${r.progress.into} / ${r.progress.span} XP bis Level ${r.progress.level + 1}`">{{ r.week }} XP</span>
-            <span v-if="r.streak > 0" class="font-semibold text-warning" :title="`${r.streak} Tage in Folge`">🔥{{ r.streak }}</span>
-          </p>
-        </div>
+        <span class="flex items-center gap-2 min-w-0 w-full">
+          <LevelAvatar :name="r.display_name" :src="r.avatar_url" :xp="r.xp" />
+          <span class="min-w-0">
+            <span class="block font-semibold leading-tight truncate" :class="multi ? 'text-sm' : ''">{{ r.isMe ? 'Du' : r.display_name }}</span>
+            <span class="block text-base-content/60 truncate" :class="multi ? 'text-[11px]' : 'text-xs'">{{ levelTitle(r.progress.level) }}</span>
+          </span>
+        </span>
+        <span class="flex flex-col gap-1 w-full text-xs">
+          <span v-if="r.away" class="truncate text-base-content/70">🏖️ weg bis {{ shortDate(r.away) }}</span>
+          <span v-for="s in r.stats" :key="s.label" class="flex items-baseline justify-between gap-1 whitespace-nowrap">
+            <span class="text-base-content/60"><span v-if="s.prefix" class="max-[359px]:hidden">{{ s.prefix }}&nbsp;</span>{{ s.label }}</span>
+            <span class="font-semibold tabular-nums">{{ s.value }}</span>
+          </span>
+        </span>
       </button>
-      <div v-if="me" class="ml-auto shrink-0 self-center rounded-full bg-warning/15 px-3 py-1 text-sm font-bold tabular-nums" title="Deine Münzen">
-        🪙 {{ me.coins }}
-      </div>
     </div>
 
     <div class="flex items-center gap-3">
